@@ -1,41 +1,37 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import Room from "@/components/Room";
 import Skyline from "@/components/Skyline";
-import TvJump from "@/components/TvJump";
 import ThaiMap from "@/components/ThaiMap";
-import { CATS, CRITERIA, label, REGIONS } from "@/lib/content";
-import { homeStats, listProblems } from "@/lib/queries";
-import { getContext } from "@/lib/session";
+import { CRITERIA, dict, type Lang } from "@/lib/content";
+import { homeStats } from "@/lib/queries";
+import { getLang } from "@/lib/session";
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
 
-export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const region = REGIONS.some((r) => r[0] === one(sp.region)) ? one(sp.region) : "";
-  const cat = CATS.some((c) => c[0] === one(sp.cat)) ? one(sp.cat) : "";
-  const sort = ["seen", "sol"].includes(one(sp.sort)) ? one(sp.sort) : "new";
-
-  const { lang, t } = await getContext();
-  const [stats, rows] = await Promise.all([homeStats(), listProblems({ region, cat, sort })]);
+export default async function Home() {
+  const lang = await getLang();
+  const t = dict(lang);
   const beYear = new Date().getFullYear() + 543;
-  const hrefFor = (r?: string) => {
-    const q = new URLSearchParams();
-    if (r) q.set("region", r);
-    if (cat) q.set("cat", cat);
-    if (sort !== "new") q.set("sort", sort);
-    const s = q.toString();
-    return s ? `/?${s}` : "/";
-  };
 
   return (
     <>
       <section className="intro">
         <Room year={beYear} label={t.roomAlt} tvLabel={t.tvLabel} />
         <p className="introhook">{t.introHook.replace("{year}", String(beYear))}</p>
-        <TvJump />
       </section>
+      <Suspense fallback={null}>
+        <Overview lang={lang} beYear={beYear} />
+      </Suspense>
+    </>
+  );
+}
 
+async function Overview({ lang, beYear }: { lang: Lang; beYear: number }) {
+  const stats = await homeStats();
+  const t = dict(lang);
+  return (
+    <>
       <div className="hero" id="problems">
         <div className="wrap heroin">
           <div>
@@ -44,7 +40,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <p className="lede">{t.lede}</p>
             <blockquote className="quote">{t.quote}</blockquote>
             <div className="heroact">
-              <Link className="btn primary" href="/new">{t.propose}</Link>
+              <Link className="btn primary" href="/problems">{t.browse}</Link>
+              <Link className="btn ghost" href="/new">{t.propose}</Link>
               <a className="btn ghost" href="#how">{t.howBtn}</a>
             </div>
             <dl className="stats">
@@ -53,50 +50,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               <div><dd>{stats.solutions}</dd><dt>{t.stPitches}</dt></div>
             </dl>
           </div>
-          <ThaiMap counts={stats.byRegion} selected={region || undefined} lang={lang} hrefFor={hrefFor} />
+          <ThaiMap counts={stats.byRegion} lang={lang} />
         </div>
         <Skyline />
-      </div>
-
-      <div className="wrap">
-        <div className="toolbar">
-          <h2>{region ? `${t.listIn} ${label(REGIONS, region, lang)}` : t.listAll}</h2>
-          <form method="get" action="/">
-            {region ? <input type="hidden" name="region" value={region} /> : null}
-            <select name="cat" defaultValue={cat} aria-label={t.fCat}>
-              <option value="">{t.allCats}</option>
-              {CATS.map(([k]) => <option key={k} value={k}>{label(CATS, k, lang)}</option>)}
-            </select>
-            <select name="sort" defaultValue={sort} aria-label={t.sortLabel}>
-              <option value="new">{t.sortNew}</option>
-              <option value="seen">{t.sortSeen}</option>
-              <option value="sol">{t.sortSol}</option>
-            </select>
-            <button className="btn" type="submit">{t.apply}</button>
-          </form>
-        </div>
-        {rows.length ? (
-          <div className="rows">
-            {rows.map((p) => (
-              <Link key={p.id} className="row" href={`/p/${p.id}`}>
-                <div>
-                  <span className="tag">{label(CATS, p.cat, lang)} · {label(REGIONS, p.region, lang)}{p.example ? ` · ${t.example}` : ""}</span>
-                  <h3>{p.title}</h3>
-                  <p className="excerpt">{p.body}</p>
-                </div>
-                <div className="meta">
-                  <div><b>{p.seen}</b><span>{t.mSeen}</span></div>
-                  <div><b>{p.sols}</b><span>{t.mSol}</span></div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="empty">
-            <p>{t.emptyF}</p>
-            <Link className="btn" href="/">{t.clear}</Link>
-          </div>
-        )}
       </div>
 
       <div className="wrap how" id="how">

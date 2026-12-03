@@ -7,8 +7,6 @@ import { GRID, PROVINCES } from "@/lib/provinces";
 type Props = {
   /** Problems named per region key. */
   counts: Record<string, number>;
-  /** The region the list is filtered to, if any. */
-  selected?: string;
   thai: boolean;
   /** Region key to its display name and to the link that filters the list to it. */
   regionNames: Record<string, string>;
@@ -18,26 +16,26 @@ type Props = {
   children: React.ReactNode;
 };
 
-type Live = { apply: (counts: Record<string, number>, selected: string | undefined, picked: number | null) => void; dispose: () => void };
+type Apply = (counts: Record<string, number>, picked: number | null) => void;
 
 /**
  * Thailand as 77 six-sided tiles you can turn by dragging. Tiles are coloured by region and stand taller
- * where problems have been named; the region the list is filtered to rises well above the rest.
+ * where problems have been named.
  * Tapping a tile shows the province's name and a link to its region.
- * The 3D code (three) is only downloaded here, in the browser, on the page that shows the map.
+ * The browser loads the 3D code when the map enters the viewport.
  */
-export default function Map3D({ counts, selected, thai, regionNames, hrefs, labels, children }: Props) {
+export default function Map3D({ counts, thai, regionNames, hrefs, labels, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const live = useRef<Live | null>(null);
+  const live = useRef<Apply | null>(null);
   const [ready, setReady] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
 
   // The newest props, readable from inside the 3D code without rebuilding it.
-  const latest = useRef({ counts, selected, picked });
+  const latest = useRef({ counts, picked });
   useEffect(() => {
-    latest.current = { counts, selected, picked };
-    live.current?.apply(counts, selected, picked);
-  }, [counts, selected, picked, ready]);
+    latest.current = { counts, picked };
+    live.current?.(counts, picked);
+  }, [counts, picked]);
 
   useEffect(() => {
     const host = box.current;
@@ -45,10 +43,13 @@ export default function Map3D({ counts, selected, thai, regionNames, hrefs, labe
     let cancelled = false;
     let cleanup = () => {};
 
-    (async () => {
-      const THREE = await import("three");
-      const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
-      if (cancelled) return;
+    async function start(host: HTMLDivElement) {
+      const modules = await Promise.all([
+        import("three"),
+        import("three/examples/jsm/controls/OrbitControls.js"),
+      ]).catch(() => null);
+      if (cancelled || !modules) return; // Keep the flat map if the download failed.
+      const [THREE, { OrbitControls }] = modules;
 
       let renderer: InstanceType<typeof THREE.WebGLRenderer>;
       try {
@@ -85,21 +86,16 @@ export default function Map3D({ counts, selected, thai, regionNames, hrefs, labe
         return mesh;
       });
 
-      const apply: Live["apply"] = (c, sel, pick) => {
+      const apply: Apply = (c, pick) => {
         blocks.forEach((mesh, i) => {
           const prov = PROVINCES[i];
           const n = c[prov.region] ?? 0;
-          // "all" is the Nationwide filter: every province belongs to it.
-          const isPicked = pick === i, inSelected = sel === prov.region || sel === "all";
-          const filtering = !!sel;
-          // The filtered region stands up clearly; the tick below eases each tile to this height.
-          mesh.userData.height = 0.35 + Math.min(n, 4) * 0.18 + (inSelected ? 1.3 : 0) + (isPicked ? 0.6 : 0);
+          const isPicked = pick === i;
+          mesh.userData.height = 0.35 + Math.min(n, 4) * 0.18 + (isPicked ? 0.6 : 0);
           const base = colourOf(prov.region);
-          // While a filter is on, everything outside it fades back. Otherwise regions with no problems are paler.
-          if (filtering && !inSelected && !isPicked) base.lerp(colourOf("none"), 0.75);
-          else if (!filtering && n === 0 && !isPicked) base.lerp(colourOf("none"), 0.5);
+          if (n === 0 && !isPicked) base.lerp(colourOf("none"), 0.5);
           mesh.material.color.copy(base);
-          mesh.material.emissive.copy(base).multiplyScalar(isPicked ? 0.45 : inSelected ? 0.25 : 0);
+          mesh.material.emissive.copy(base).multiplyScalar(isPicked ? 0.45 : 0);
         });
       };
 
@@ -152,12 +148,9 @@ export default function Map3D({ counts, selected, thai, regionNames, hrefs, labe
       canvas.addEventListener("pointerup", onUp);
 
       // Only draw while the map is on screen.
-      let visible = true, frame = 0;
-      const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
-      watch.observe(host);
+      let frame = 0;
       const tick = () => {
         frame = requestAnimationFrame(tick);
-        if (!visible) return;
         controls.update();
         for (const mesh of blocks) {
           const h = mesh.scale.y + (mesh.userData.height - mesh.scale.y) * 0.18;
@@ -166,14 +159,18 @@ export default function Map3D({ counts, selected, thai, regionNames, hrefs, labe
         }
         renderer.render(scene, camera);
       };
-      tick();
+      const watch = new IntersectionObserver(([entry]) => {
+        cancelAnimationFrame(frame);
+        if (entry.isIntersecting) tick();
+      });
+      watch.observe(host);
 
       // Day and night have different block colours.
       const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-      const recolour = () => live.current?.apply(latest.current.counts, latest.current.selected, latest.current.picked);
+      const recolour = () => apply(latest.current.counts, latest.current.picked);
       scheme.addEventListener("change", recolour);
 
-      live.current = { apply, dispose: () => {} };
+      live.current = apply;
       recolour();
       setReady(true);
 
@@ -191,9 +188,17 @@ export default function Map3D({ counts, selected, thai, regionNames, hrefs, labe
         canvas.remove();
         live.current = null;
       };
-    })();
+    }
+
+    const load = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || cancelled) return;
+      load.disconnect();
+      void start(host);
+    });
+    load.observe(host);
 
     return () => {
+      load.disconnect();
       cancelled = true;
       cleanup();
     };
@@ -208,7 +213,7 @@ export default function Map3D({ counts, selected, thai, regionNames, hrefs, labe
       <p className="mapnote small" aria-live="polite">
         {prov ? (
           <>
-            <b>{thai ? prov.th : prov.en}</b> · {regionNames[prov.region]} · <Link href={hrefs[prov.region]} scroll={false}>{labels.show} {regionNames[prov.region]}</Link>
+            <b>{thai ? prov.th : prov.en}</b> · {regionNames[prov.region]} · <Link href={hrefs[prov.region]}>{labels.show} {regionNames[prov.region]}</Link>
           </>
         ) : (
           <span className="muted">{labels.hint}</span>

@@ -1,5 +1,6 @@
 import Flutter from "@/components/Flutter";
 import Pavilion from "@/components/Pavilion";
+import ScrollToHash from "@/components/ScrollToHash";
 import { aboutText, CONTACTS } from "@/lib/about";
 import { CRITERIA } from "@/lib/content";
 import { getContext } from "@/lib/session";
@@ -32,6 +33,7 @@ export default async function About() {
   const a = aboutText(lang);
   return (
     <div className="pav">
+    <ScrollToHash />
     <Flutter />
     <div className="wrap page about">
       <header className="abouthead">
