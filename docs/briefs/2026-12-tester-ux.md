@@ -16,8 +16,8 @@ Kiwi approved the TV opening a separate Problems page, a Contact link to the env
 
 ## Local loading measurements
 
-Both production builds ran on this Mac with four example problems and the same scored sample. The first request after each server started delivered the TV link in 282 ms on the original build and 87 ms on this branch. Repeat visits delivered the link in 8 ms and 13 ms respectively. Repeat figures are medians of seven requests.
+Both production builds ran on this Mac with four example problems and the same scored sample. The first request after each server started delivered the TV link in 282 ms on the original build and 93 ms on this branch. Repeat visits delivered the link in 8 ms and 13 ms respectively. Repeat figures are medians of seven requests.
 
-For a repeat request to the problem list, the full HTML response went from 277,426 bytes in 14 ms on the old Home page to 29,908 bytes in 9 ms on the Problems page. These times measure HTML delivery on localhost. Hosted database latency, mobile networks, and time to draw the page are separate.
+For a repeat request to the problem list, the full HTML response went from 277,426 bytes in 14 ms on the old Home page to 29,986 bytes in 8 ms on the Problems page. These times measure HTML delivery on localhost. Hosted database latency, mobile networks, and time to draw the page are separate.
 
 Thai and English browser checks used desktop and simulated phone sizes. The local scored pitch used a saved sample assessment. A fictional reader added a score and a comment. The empty-database wording was checked by rendering the page with zero rows.

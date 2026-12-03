@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import Room from "@/components/Room";
 import Skyline from "@/components/Skyline";
@@ -10,6 +11,7 @@ import { getLang } from "@/lib/session";
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
 
 export default async function Home() {
+  await connection();
   const lang = await getLang();
   const t = dict(lang);
   const beYear = new Date().getFullYear() + 543;
