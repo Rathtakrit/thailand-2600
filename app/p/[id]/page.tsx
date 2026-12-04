@@ -101,6 +101,23 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
         const basis = !final ? "" : final.hasAi ? (final.people ? `${t.aiPlus} ${final.people}` : t.aiOnly) : `${t.peopleOnly} ${final.people}`;
         return (
           <article className="sol" key={s.id} id={`s-${s.id}`}>
+            <div className="solside">
+              <Radar final={final?.by ?? null} ai={s.ai?.scores ?? null} lang={lang} />
+              {final ? (
+                <>
+                  <div className="total">{final.total.toFixed(1)} <small>{t.outOf}</small></div>
+                  <div className="muted small">{basis}</div>
+                </>
+              ) : null}
+              {status !== "done" ? <div className={`muted small${status === "pending" ? " pulse" : ""}`}>{statusText}</div> : null}
+              {isAuthor && ai && (status === "none" || status === "failed") ? (
+                <form action={askJudge}>
+                  <input type="hidden" name="solutionId" value={s.id} />
+                  <SubmitButton className="btn">{t.askAi}</SubmitButton>
+                </form>
+              ) : null}
+            </div>
+
             <div className="solmain">
               <div>
                 <h3>{sTr?.title ?? s.title}</h3>
@@ -109,10 +126,34 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
                   <TrControl kind="solution" id={s.id} problemId={p.id} foreign={foreign(s.title + s.body)} translated={tr.has(`solution:${s.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />
                 </div>
               </div>
-              <p className="prose">{sTr?.body ?? s.body}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.imageId ? <img className="vis" src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" /> : null}
               {s.modelId ? <ModelView src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
+              <p className="prose">{sTr?.body ?? s.body}</p>
+
+              {s.ai ? (
+                <dl className="verdict">
+                  {s.ai.objection ? <div><dt>{t.objection}</dt><dd>{sTr?.objection ?? s.ai.objection}</dd></div> : null}
+                  {s.ai.improve ? <div><dt>{t.improve}</dt><dd>{sTr?.improve ?? s.ai.improve}</dd></div> : null}
+                  {s.ai.vision ? <div><dt>{t.vision}</dt><dd className="vision">{sTr?.vision ?? s.ai.vision}</dd></div> : null}
+                </dl>
+              ) : null}
+
+              {final ? (
+                <div className="crows">
+                  {CRITERIA.map((c) => {
+                    const note = sTr?.[`n_${c.k}`] ?? s.ai?.notes[c.k];
+                    return (
+                      <div className="crow" key={c.k}>
+                        <span>{lang === "th" ? c.th : c.en}</span>
+                        <span className="bar"><i style={{ width: `${final.by[c.k] * 10}%` }} /></span>
+                        <span className="v num">{final.by[c.k].toFixed(1)}</span>
+                        {s.ai ? <span className="note">{t.ai} {s.ai.scores[c.k]}{note ? ` · ${note}` : ""}</span> : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
 
               <div className="acts" style={{ marginTop: 0 }}>
                 <form action={toggleLike}>
@@ -131,46 +172,6 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
                   )
                 ) : null}
               </div>
-
-              {final ? (
-                <div>
-                  <div className="muted small">{basis}</div>
-                  <div className="total">{final.total.toFixed(1)} <small>{t.outOf}</small></div>
-                  <details className="review">
-                    <summary>{s.ai ? t.aiAssessment : t.scoreBreakdown}</summary>
-                    <div className="score-details">
-                      {s.ai ? (
-                        <dl className="verdict">
-                          {s.ai.objection ? <div><dt>{t.objection}</dt><dd>{sTr?.objection ?? s.ai.objection}</dd></div> : null}
-                          {s.ai.improve ? <div><dt>{t.improve}</dt><dd>{sTr?.improve ?? s.ai.improve}</dd></div> : null}
-                          {s.ai.vision ? <div><dt>{t.vision}</dt><dd className="vision">{sTr?.vision ?? s.ai.vision}</dd></div> : null}
-                        </dl>
-                      ) : null}
-                      <Radar final={final.by} ai={s.ai?.scores ?? null} lang={lang} />
-                      <div className="crows">
-                        {CRITERIA.map((c) => {
-                          const note = sTr?.[`n_${c.k}`] ?? s.ai?.notes[c.k];
-                          return (
-                            <div className="crow" key={c.k}>
-                              <span>{lang === "th" ? c.th : c.en}</span>
-                              <span className="bar"><i style={{ width: `${final.by[c.k] * 10}%` }} /></span>
-                              <span className="v num">{final.by[c.k].toFixed(1)}</span>
-                              {s.ai ? <span className="note">{t.ai} {s.ai.scores[c.k]}{note ? ` · ${note}` : ""}</span> : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </details>
-                </div>
-              ) : null}
-              {status !== "done" ? <div className={`muted small${status === "pending" ? " pulse" : ""}`}>{statusText}</div> : null}
-              {isAuthor && ai && (status === "none" || status === "failed") ? (
-                <form action={askJudge}>
-                  <input type="hidden" name="solutionId" value={s.id} />
-                  <SubmitButton className="btn">{t.askAi}</SubmitButton>
-                </form>
-              ) : null}
 
               {userId ? (
                 <details className="review">

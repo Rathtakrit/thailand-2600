@@ -2,9 +2,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import Room from "@/components/Room";
+import TvJump from "@/components/TvJump";
 import Skyline from "@/components/Skyline";
 import ThaiMap from "@/components/ThaiMap";
-import { CRITERIA, dict, type Lang } from "@/lib/content";
+import { CRITERIA, dict } from "@/lib/content";
 import { homeStats } from "@/lib/queries";
 import { getLang } from "@/lib/session";
 
@@ -14,6 +15,7 @@ export default async function Home() {
   await connection();
   const lang = await getLang();
   const t = dict(lang);
+  const stats = homeStats();
   const beYear = new Date().getFullYear() + 543;
 
   return (
@@ -21,19 +23,9 @@ export default async function Home() {
       <section className="intro">
         <Room year={beYear} label={t.roomAlt} tvLabel={t.tvLabel} />
         <p className="introhook">{t.introHook.replace("{year}", String(beYear))}</p>
+        <TvJump />
       </section>
-      <Suspense fallback={null}>
-        <Overview lang={lang} beYear={beYear} />
-      </Suspense>
-    </>
-  );
-}
 
-async function Overview({ lang, beYear }: { lang: Lang; beYear: number }) {
-  const stats = await homeStats();
-  const t = dict(lang);
-  return (
-    <>
       <div className="hero" id="problems">
         <div className="wrap heroin">
           <div>
@@ -46,13 +38,19 @@ async function Overview({ lang, beYear }: { lang: Lang; beYear: number }) {
               <Link className="btn ghost" href="/new">{t.propose}</Link>
               <a className="btn ghost" href="#how">{t.howBtn}</a>
             </div>
-            <dl className="stats">
-              <div><dd>{Math.max(0, 2600 - beYear)}</dd><dt>{t.stYears}</dt></div>
-              <div><dd>{stats.problems}</dd><dt>{t.stProblems}</dt></div>
-              <div><dd>{stats.solutions}</dd><dt>{t.stPitches}</dt></div>
-            </dl>
+            <Suspense fallback={null}>
+              {stats.then(({ problems, solutions }) => (
+                <dl className="stats">
+                  <div><dd>{Math.max(0, 2600 - beYear)}</dd><dt>{t.stYears}</dt></div>
+                  <div><dd>{problems}</dd><dt>{t.stProblems}</dt></div>
+                  <div><dd>{solutions}</dd><dt>{t.stPitches}</dt></div>
+                </dl>
+              ))}
+            </Suspense>
           </div>
-          <ThaiMap counts={stats.byRegion} lang={lang} />
+          <Suspense fallback={null}>
+            {stats.then(({ byRegion }) => <ThaiMap counts={byRegion} lang={lang} />)}
+          </Suspense>
         </div>
         <Skyline />
       </div>

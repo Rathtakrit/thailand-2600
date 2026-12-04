@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 /**
  * The home-page picture: a Thai living room of today, with a TV showing a lively Thailand in 2600.
  * One drawing made in code; every moving part is a CSS animation (see ".room" in globals.css),
@@ -55,7 +53,8 @@ export default function Room({ year, label, tvLabel }: { year: number; label: st
       <path className="rm-wood2" d="M180 312 H312 V348 H180Z M328 312 H460 V348 H328Z" />
       <circle className="rm-knob" cx="246" cy="330" r="4" /><circle className="rm-knob" cx="394" cy="330" r="4" />
       <path className="rm-wood" d="M182 358 H196 V372 H182Z M444 358 H458 V372 H444Z" />
-      <Link href="/problems" className="rm-tvlink" aria-label={tvLabel}>
+      {/* the TV is the way in: a link down to the problems */}
+      <a href="#problems" className="rm-tvlink" aria-label={tvLabel}>
       <rect className="rm-tv" x="190" y="120" width="260" height="160" rx="8" />
       <path className="rm-tv" d="M300 280 H340 V292 H366 V300 H274 V292 H300Z" />
 
@@ -123,7 +122,7 @@ export default function Room({ year, label, tvLabel }: { year: number; label: st
         <path className="rm-spark b" d="M290 225 Q290 230 295 230 Q290 230 290 235 Q290 230 285 230 Q290 230 290 225Z" />
         <path className="rm-spark c" d="M360 244 Q360 250 366 250 Q360 250 360 256 Q360 250 354 250 Q360 250 360 244Z" />
       </g>
-      </Link>
+      </a>
 
       {/* low shelf with a reed diffuser: a small bottle with scent sticks */}
       <rect className="rm-wood" x="56" y="292" width="92" height="66" rx="3" />
