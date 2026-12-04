@@ -42,9 +42,9 @@ async function actionPath(form: FormData) {
     const [c] = await db.select({ solutionId: comments.solutionId }).from(comments).where(eq(comments.id, id));
     solutionId = c?.solutionId ?? "";
   }
-  if (!solutionId) return "/";
+  if (!solutionId) return "/problems";
   const [s] = await db.select({ problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, solutionId));
-  return s ? "/p/" + encodeURIComponent(s.problemId) : "/";
+  return s ? "/p/" + encodeURIComponent(s.problemId) : "/problems";
 }
 
 export async function setLang(form: FormData) {
@@ -214,7 +214,7 @@ export async function removeOwn(form: FormData) {
     const attached = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(eq(solutions.problemId, id));
     await db.delete(problems).where(eq(problems.id, id));
     await deleteUploads(attached.flatMap((s) => [s.imageId, s.modelId]));
-    redirect("/");
+    redirect("/problems");
   }
   if (kind === "solution") {
     const [mine] = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));

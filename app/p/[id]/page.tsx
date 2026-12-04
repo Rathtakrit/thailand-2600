@@ -48,7 +48,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
   if (!data) {
     return (
       <div className="wrap page">
-        <Link className="back" href="/">{t.back}</Link>
+        <Link className="back" href="/problems">{t.back}</Link>
         <p>{t.notFound}</p>
       </div>
     );
@@ -70,7 +70,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
     <div className="wrap page">
       {anyPending ? <AutoRefresh /> : null}
       <ScrollToHash />
-      <Link className="back" href="/">{t.back}</Link>
+      <Link className="back" href="/problems">{t.back}</Link>
       {sp.limit === "1" ? <p className="notice">{t.limitHit}</p> : null}
       <div className="phead">
         <span className="tag">{label(CATS, p.cat, lang)} · {label(REGIONS, p.region, lang)}{p.example ? ` · ${t.example}` : ""}</span>
