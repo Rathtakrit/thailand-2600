@@ -124,18 +124,40 @@ export async function getProblemSolutions(id: string, userId: string | null, lan
 /** Every solution that has a picture, drawing or 3D model, newest first, with its score and likes. */
 export async function listVisuals() {
   const db = await getDb();
-  const likeCount = sql<number>`(select count(*)::int from likes l where l.solution_id = "solutions"."id")`;
-  const rows = await db
-    .select({ id: solutions.id, title: solutions.title, problemId: solutions.problemId, problemTitle: problems.title, imageId: solutions.imageId, modelId: solutions.modelId, ai: solutions.ai, authorName: users.name, likes: likeCount })
+  const gallery = db.$with("gallery").as(db
+    .select({ id: solutions.id })
     .from(solutions)
-    .innerJoin(problems, eq(problems.id, solutions.problemId))
-    .leftJoin(users, eq(users.id, solutions.authorId))
     .where(or(isNotNull(solutions.imageId), isNotNull(solutions.modelId)))
     .orderBy(desc(solutions.createdAt))
-    .limit(120);
-  const ids = rows.map((r) => r.id);
-  const revs = ids.length ? await db.select({ solutionId: reviews.solutionId, scores: reviews.scores }).from(reviews).where(inArray(reviews.solutionId, ids)) : [];
-  return rows.map((r) => ({ ...r, final: finalScore(r.ai?.scores, revs.filter((v) => v.solutionId === r.id).map((v) => v.scores)) }));
+    .limit(120));
+  const galleryIds = db.select({ id: gallery.id }).from(gallery);
+  // Group independently so two likes and three reviews still count as two likes and three reviews.
+  const likeTotals = db
+    .select({ solutionId: likes.solutionId, total: count().as("total") })
+    .from(likes)
+    .where(inArray(likes.solutionId, galleryIds))
+    .groupBy(likes.solutionId)
+    .as("like_totals");
+  const reviewScores = db
+    .select({ solutionId: reviews.solutionId, scores: sql<Scores[]>`jsonb_agg(${reviews.scores})`.as("scores") })
+    .from(reviews)
+    .where(inArray(reviews.solutionId, galleryIds))
+    .groupBy(reviews.solutionId)
+    .as("review_scores");
+  const rows = await db.with(gallery)
+    .select({
+      id: solutions.id, title: solutions.title, problemId: solutions.problemId, problemTitle: problems.title,
+      imageId: solutions.imageId, modelId: solutions.modelId, ai: solutions.ai, authorName: users.name,
+      likes: sql<number>`coalesce(${likeTotals.total}, 0)::int`, scores: reviewScores.scores,
+    })
+    .from(gallery)
+    .innerJoin(solutions, eq(solutions.id, gallery.id))
+    .innerJoin(problems, eq(problems.id, solutions.problemId))
+    .leftJoin(users, eq(users.id, solutions.authorId))
+    .leftJoin(likeTotals, eq(likeTotals.solutionId, solutions.id))
+    .leftJoin(reviewScores, eq(reviewScores.solutionId, solutions.id))
+    .orderBy(desc(solutions.createdAt));
+  return rows.map(({ scores, ...row }) => ({ ...row, final: finalScore(row.ai?.scores, scores ?? []) }));
 }
 
 /** Solutions whose picture or 3D model has been reported, most-reported first. For moderators. */

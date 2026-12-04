@@ -10,7 +10,7 @@ import SubmitButton from "@/components/SubmitButton";
 import { aiEnabled } from "@/lib/ai";
 import { CATS, CRITERIA, label, REGIONS, type Dict, type Lang } from "@/lib/content";
 import { getProblemHeader, getProblemSolutions } from "@/lib/queries";
-import Loading from "./loading";
+import LoadingState from "@/components/LoadingState";
 import { finalScore } from "@/lib/scoring";
 import { fmtDate, getContext } from "@/lib/session";
 
@@ -84,7 +84,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
         </div>
       </div>
 
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<LoadingState section="solutions" lang={lang} />}>
         <Solutions problemId={p.id} context={context} ai={ai} showOrig={showOrig} data={solutions} />
       </Suspense>
     </div>
