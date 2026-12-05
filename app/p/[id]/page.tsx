@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { addComment, askJudge, removeOwn, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
 import AutoRefresh from "@/components/AutoRefresh";
 import ModelView from "@/components/ModelView";
@@ -8,11 +9,12 @@ import Radar from "@/components/Radar";
 import SubmitButton from "@/components/SubmitButton";
 import { aiEnabled } from "@/lib/ai";
 import { CATS, CRITERIA, label, REGIONS, type Dict, type Lang } from "@/lib/content";
-import { getProblem } from "@/lib/queries";
+import { getProblemHeader, getProblemSolutions } from "@/lib/queries";
+import LoadingState from "@/components/LoadingState";
 import { finalScore } from "@/lib/scoring";
 import { fmtDate, getContext } from "@/lib/session";
 
-const hasThai = (s: string) => /[฀-๿]/.test(s);
+const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
 
 function Remove({ kind, rid, label: text }: { kind: string; rid: string; label: string }) {
   return (
@@ -40,10 +42,13 @@ function TrControl({ kind, id, problemId, foreign, translated, showOrig, canAsk,
 }
 
 export default async function ProblemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { id } = await params;
-  const sp = await searchParams;
-  const { lang, t, userId } = await getContext();
-  const data = await getProblem(id, userId, lang);
+  const [{ id }, sp, context] = await Promise.all([params, searchParams, getContext()]);
+  const { lang, t, userId } = context;
+  const header = getProblemHeader(id, userId, lang);
+  const solutions = getProblemSolutions(id, userId, lang);
+  // A missing problem skips the solutions section. Observe early failures while the header loads.
+  void solutions.catch(() => {});
+  const data = await header;
 
   if (!data) {
     return (
@@ -53,23 +58,13 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
       </div>
     );
   }
-  const { problem: p, sols, comments, liked, seenByMe, reviewsBy, myReviews, tr, reported } = data;
+  const { problem: p, seenByMe, translation } = data;
   const showOrig = sp.orig === "1";
   const ai = aiEnabled();
-  const canAsk = ai && !!userId;
-  const foreign = (text: string) => (hasThai(text) ? "th" : "en") !== (lang as Lang);
-  const pick = (kind: string, rid: string) => (showOrig ? undefined : tr.get(`${kind}:${rid}`));
-  const pTr = pick("problem", p.id);
-
-  const ranked = sols
-    .map((s) => ({ s, status: s.status, final: finalScore(s.ai?.scores, reviewsBy.get(s.id) ?? []) }))
-    .sort((a, b) => (b.final?.total ?? -1) - (a.final?.total ?? -1) || b.s.likes - a.s.likes);
-  const anyPending = ranked.some((r) => r.status === "pending");
+  const pTr = showOrig ? undefined : translation;
 
   return (
     <div className="wrap page">
-      {anyPending ? <AutoRefresh /> : null}
-      <ScrollToHash />
       <Link className="back" href="/problems">{t.back}</Link>
       {sp.limit === "1" ? <p className="notice">{t.limitHit}</p> : null}
       <div className="phead">
@@ -78,7 +73,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
         <p className="prose">{pTr?.body ?? p.body}</p>
         <div className="muted small" style={{ marginTop: 10 }}>
           {t.by} {p.authorName ?? t.someone} · {fmtDate(p.createdAt, lang)}{" "}
-          <TrControl kind="problem" id={p.id} problemId={p.id} foreign={foreign(p.title + p.body)} translated={tr.has(`problem:${p.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />
+          <TrControl kind="problem" id={p.id} problemId={p.id} foreign={isForeign(p.title + p.body, lang)} translated={!!translation} showOrig={showOrig} canAsk={ai && !!userId} t={t} />
         </div>
         <div className="acts">
           <form action={toggleVote}>
@@ -89,6 +84,33 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
         </div>
       </div>
 
+      <Suspense fallback={<LoadingState section="solutions" lang={lang} />}>
+        <Solutions problemId={p.id} context={context} ai={ai} showOrig={showOrig} data={solutions} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Solutions({ problemId, context, ai, showOrig, data }: {
+  problemId: string;
+  context: Awaited<ReturnType<typeof getContext>>;
+  ai: boolean;
+  showOrig: boolean;
+  data: ReturnType<typeof getProblemSolutions>;
+}) {
+  const { lang, t, userId } = context;
+  const { sols, comments, liked, reviewsBy, myReviews, tr, reported } = await data;
+  const canAsk = ai && !!userId;
+  const pick = (kind: string, rid: string) => (showOrig ? undefined : tr.get(`${kind}:${rid}`));
+  const ranked = sols
+    .map((s) => ({ s, status: s.status, final: finalScore(s.ai?.scores, reviewsBy.get(s.id) ?? []) }))
+    .sort((a, b) => (b.final?.total ?? -1) - (a.final?.total ?? -1) || b.s.likes - a.s.likes);
+  const anyPending = ranked.some((r) => r.status === "pending");
+
+  return (
+    <>
+      {anyPending ? <AutoRefresh /> : null}
+      <ScrollToHash key={problemId} />
       <h2 className="sec">{t.solsT} · <span className="num">{sols.length}</span></h2>
       {sols.length === 0 ? <p className="muted">{t.noSols}</p> : null}
       {ranked.map(({ s, status, final }) => {
@@ -123,7 +145,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
                 <h3>{sTr?.title ?? s.title}</h3>
                 <div className="muted small">
                   {t.by} {s.authorName ?? t.someone} · {fmtDate(s.createdAt, lang)}{" "}
-                  <TrControl kind="solution" id={s.id} problemId={p.id} foreign={foreign(s.title + s.body)} translated={tr.has(`solution:${s.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />
+                  <TrControl kind="solution" id={s.id} problemId={problemId} foreign={isForeign(s.title + s.body, lang)} translated={tr.has(`solution:${s.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />
                 </div>
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -200,7 +222,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
                   <div className="cmt" key={c.id}>
                     <div className="small muted">
                       {c.authorName ?? t.someone} · {fmtDate(c.createdAt, lang)}{" "}
-                      <TrControl kind="comment" id={c.id} problemId={p.id} foreign={foreign(c.body)} translated={tr.has(`comment:${c.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />{" "}
+                      <TrControl kind="comment" id={c.id} problemId={problemId} foreign={isForeign(c.body, lang)} translated={tr.has(`comment:${c.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />{" "}
                       {userId && c.authorId === userId ? <Remove kind="comment" rid={c.id} label={t.remove} /> : null}
                     </div>
                     <p>{pick("comment", c.id)?.body ?? c.body}</p>
@@ -222,11 +244,11 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
       {userId ? (
         <details className="pitch" open={sols.length === 0}>
           <summary>{t.pitchBtn}</summary>
-          <PitchForm problemId={p.id} t={t} />
+          <PitchForm problemId={problemId} t={t} />
         </details>
       ) : (
-        <p className="notice" style={{ marginTop: 28 }}>{t.needSignIn} <Link href={`/signin?next=${encodeURIComponent(`/p/${p.id}`)}`}>{t.signIn}</Link></p>
+        <p className="notice" style={{ marginTop: 28 }}>{t.needSignIn} <Link href={`/signin?next=${encodeURIComponent(`/p/${problemId}`)}`}>{t.signIn}</Link></p>
       )}
-    </div>
+    </>
   );
 }

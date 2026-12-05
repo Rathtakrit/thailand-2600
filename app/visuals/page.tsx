@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import ModelView from "@/components/ModelView";
+import { dict } from "@/lib/content";
 import { listVisuals } from "@/lib/queries";
-import { getContext } from "@/lib/session";
+import { getLang } from "@/lib/session";
 
 export default async function Visuals() {
-  const { t } = await getContext();
-  const items = await listVisuals();
+  await connection();
+  const [lang, items] = await Promise.all([getLang(), listVisuals()]);
+  const t = dict(lang);
   return (
     <div className="wrap page">
       <div className="pagehead">
