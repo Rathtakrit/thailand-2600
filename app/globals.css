@@ -625,6 +625,14 @@ textarea { min-height: 150px; resize: vertical; }
 .aboutbadge { display: grid; place-items: center; flex: none; border-radius: 50%; color: var(--step-ink, var(--accent-ink)); background: color-mix(in srgb, var(--step-tint, var(--pv-base)) 22%, var(--surface)); }
 .aboutsteps .aboutbadge { width: 88px; height: 88px; }
 .aboutsteps svg { width: 44px; height: 44px; }
+@media (max-width: 760px) {
+  .aboutsteps li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px; padding: 16px; text-align: start; }
+  .aboutsteps li > :not(.aboutbadge) { grid-column: 2; }
+  .aboutsteps .aboutbadge { grid-row: span 3; width: 56px; height: 56px; }
+  .aboutsteps svg { width: 28px; height: 28px; }
+  body > main:has(> .pav) { padding-bottom: 0; }
+  .reach { padding-bottom: calc(44px + var(--tab-bar-height)); }
+}
 .goals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .goals li { padding: clamp(26px, 4vw, 36px) 12px 20px; gap: 10px; border: 2px solid var(--mint); border-radius: 120px 120px 18px 18px; }
 .goals h3 { font-size: 1.05rem; }
