@@ -5,8 +5,8 @@ import Header from "@/components/Header";
 import "./globals.css";
 
 // Poppins is round and easy to read but has no Thai letters; Prompt is its Thai partner and fills them in.
-const latin = Poppins({ variable: "--font-latin", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-const thai = Prompt({ variable: "--font-thai", subsets: ["thai"], weight: ["400", "500", "600", "700"] });
+const latin = Poppins({ variable: "--font-latin", subsets: ["latin"], weight: ["400", "600", "700"] });
+const thai = Prompt({ variable: "--font-thai", subsets: ["thai"], weight: ["400", "600", "700"] });
 
 export const metadata: Metadata = {
   title: "Thailand 2600",

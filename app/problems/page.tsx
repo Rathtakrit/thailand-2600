@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import TopicIcon from "@/components/TopicIcon";
 import { CATS, dict, label, REGIONS } from "@/lib/content";
 import { listProblems } from "@/lib/queries";
@@ -7,6 +8,7 @@ import { getLang } from "@/lib/session";
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 export default async function Problems({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await connection();
   const sp = await searchParams;
   const region = REGIONS.find(([key]) => key === first(sp.region))?.[0] ?? "";
   const cat = CATS.find(([key]) => key === first(sp.cat))?.[0] ?? "";
