@@ -33,6 +33,14 @@
       "bucket_name": "thailand-2600-uploads"
     }
   ],
+  "hyperdrive": [
+    {
+      // Keeps warm connections to Supabase (lib/db/index.ts). Caching is off so new posts show at once.
+      // The id is not a secret; the database password lives only in the Cloudflare dashboard.
+      "binding": "HYPERDRIVE",
+      "id": "4573c80174094b739d3940ea8e17dcc4"
+    }
+  ],
   "images": {
     // Enables image optimization (opennext.js.org/cloudflare/howtos/image)
     "binding": "IMAGES"
