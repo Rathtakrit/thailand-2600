@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { cache } from "react";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { count } from "drizzle-orm";
 import { Pool } from "pg";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
@@ -13,12 +14,21 @@ export type DB = PgliteDatabase<typeof schema>;
 
 const g = globalThis as unknown as { __th2600db?: Promise<DB> };
 
+// On Cloudflare (STORAGE=r2 comes from wrangler.jsonc) we connect through Hyperdrive, which keeps
+// warm connections to Supabase, so a new connection costs one hop to the nearest data centre instead
+// of a full login in Singapore. `npm run dev` and drizzle-kit use DATABASE_URL directly.
+function hostedUrl() {
+  if (process.env.STORAGE !== "r2") return process.env.DATABASE_URL;
+  const env = getCloudflareContext().env as { HYPERDRIVE?: { connectionString: string } };
+  return env.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL;
+}
+
 // A Cloudflare Worker must not reuse a database connection between requests, so with DATABASE_URL
 // set we make a new pool per request: `cache` from react keeps one client for a request and
 // nothing is cached on globalThis. Follows the OpenNext Cloudflare database howto
 // (opennext.js.org/cloudflare/howtos/db).
 const hostedDb = cache(async (): Promise<DB> => {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, maxUses: 1 });
+  const pool = new Pool({ connectionString: hostedUrl(), maxUses: 1 });
   return drizzlePg({ client: pool, schema }) as unknown as DB;
 });
 
