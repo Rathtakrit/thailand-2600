@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createProblem } from "@/app/actions";
 import SubmitButton from "@/components/SubmitButton";
+import TopicIcon from "@/components/TopicIcon";
 import { CATS, label, REGIONS } from "@/lib/content";
 import { getContext } from "@/lib/session";
 
@@ -9,20 +10,41 @@ export default async function NewProblem() {
   if (!userId) redirect("/signin?next=%2Fnew");
   return (
     <div className="wrap page">
-      <form className="form" action={createProblem}>
-        <h1 style={{ fontSize: "1.6rem" }}>{t.dpTitle}</h1>
-        <div className="field"><label htmlFor="pTitle">{t.dpName}</label><input type="text" id="pTitle" name="title" required minLength={6} maxLength={160} /></div>
-        <div className="field"><label htmlFor="pBody">{t.dpBody}</label><textarea id="pBody" name="body" required minLength={30} maxLength={3000} /></div>
-        <div className="two">
-          <div className="field">
-            <label htmlFor="pCat">{t.fCat}</label>
-            <select id="pCat" name="cat">{CATS.map(([k]) => <option key={k} value={k}>{label(CATS, k, lang)}</option>)}</select>
-          </div>
-          <div className="field">
-            <label htmlFor="pRegion">{t.fRegion}</label>
-            <select id="pRegion" name="region">{REGIONS.map(([k]) => <option key={k} value={k}>{label(REGIONS, k, lang)}</option>)}</select>
-          </div>
+      <form className="form problem-form" action={createProblem}>
+        <h1>{t.dpTitle}</h1>
+        <div className="field">
+          <label htmlFor="pTitle">{t.dpName}</label>
+          <input type="text" id="pTitle" name="title" required minLength={6} maxLength={160} />
         </div>
+        <div className="field">
+          <label htmlFor="pBody">{t.dpBody}</label>
+          <textarea id="pBody" name="body" required minLength={30} maxLength={3000} rows={4} placeholder={t.dpBodyHint} />
+        </div>
+        <fieldset>
+          <legend>{t.fCat}</legend>
+          <div className="problem-topics">
+            {CATS.map(([key], i) => (
+              <div key={key}>
+                <input className="sr-only" type="radio" name="cat" id={`cat-${key}`} value={key} required defaultChecked={i === 0} />
+                <label className={`topic-${key}`} htmlFor={`cat-${key}`}>
+                  <TopicIcon cat={key} />
+                  {label(CATS, key, lang)}
+                </label>
+              </div>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>{t.fRegion}</legend>
+          <div className="problem-regions">
+            {REGIONS.map(([key], i) => (
+              <div key={key}>
+                <input className="sr-only" type="radio" name="region" id={`region-${key}`} value={key} required defaultChecked={i === 0} />
+                <label className="btn" htmlFor={`region-${key}`}>{label(REGIONS, key, lang)}</label>
+              </div>
+            ))}
+          </div>
+        </fieldset>
         <div><SubmitButton className="btn primary">{t.dpSubmit}</SubmitButton></div>
       </form>
     </div>
