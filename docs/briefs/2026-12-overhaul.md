@@ -22,3 +22,9 @@ room, the TV jump and the 3D map stay as they are.
 - Smaller picture variants for gallery cards. These need resizing at upload and a new database column, and previews share the live database.
 - A cache for public lists and counts, waiting for measurements on Cloudflare.
 - Moving the Home skyline into an image file saves about 52 KB of HTML but only about 6 KB once compressed.
+
+## Follow-up (2026-12-09, after merging PR #18)
+- The tab and page are called "Solutions" / "ทางแก้" again; the owner preferred it to "Gallery". The page still lists only pitches with a picture, drawing or 3D model.
+- On a solution card the pitch comes first and the judge's radar, scores and notes follow it.
+- Sample answers: two per example problem, posted as the "Example" account (`lib/db/seed.ts`). Their verdicts were written by Claude to the judge's rubric, not by the site's AI judge (`model: "sample"` in the data). The same rows were added to the hosted database, which until now had no example problems.
+
