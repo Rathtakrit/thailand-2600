@@ -702,14 +702,15 @@ textarea { min-height: 150px; resize: vertical; }
 .aboutlede { max-width: 560px; font-size: clamp(1rem, 2vw, 1.19rem); color: var(--muted); }
 
 .sala { width: min(100%, clamp(300px, 55vw, 420px)); container-type: inline-size; margin: 0; border-radius: 24px; }
-.sala-stage { --sala-unit: calc(100cqw / 420); aspect-ratio: 420 / 328; position: relative; perspective: 1300px; perspective-origin: 50% 59%; }
+.sala-stage { --sala-unit: calc(100cqw / 420); aspect-ratio: 420 / 328; position: relative; perspective: 1300px; perspective-origin: 50% 59%; touch-action: pan-y; user-select: none; cursor: grab; }
+.sala-stage:active { cursor: grabbing; }
 .sala-stage::before { content: ""; position: absolute; inset: 78% 6% 1%; background: radial-gradient(ellipse, color-mix(in srgb, var(--mint-ink) 23%, transparent), transparent 70%); }
 .sala-view, .sala-turn, .sala-ring, .sala-roof, .sala-post { position: absolute; transform-style: preserve-3d; }
 .sala-view { left: 50%; top: 59%; transform: rotateX(-13deg); }
-.sala-turn { transform: rotateY(-7deg); animation: sala-turn 30s linear infinite; }
-@keyframes sala-turn { to { transform: rotateY(353deg); } }
-.sala:hover .sala-turn, .sala:focus-within .sala-turn { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .sala-turn { animation: none; } }
+.sala-turn { transform: rotateY(var(--turn, -20deg)); }
+@media (prefers-reduced-motion: no-preference) {
+  .sala-turn[data-aiming] { transition: transform 500ms ease-out; }
+}
 .sala-deck, .sala-edge, .sala-face, .sala-tip, .sala-finial, .sala-post > * { position: absolute; }
 .sala-plinth { --top: var(--pv-base2); --side: var(--pv-base); --thick: 15; top: calc(68 * var(--sala-unit)); }
 .sala-floor { --top: var(--pv-base); --side: var(--pv-base2); --thick: 15; top: calc(53 * var(--sala-unit)); }
@@ -736,9 +737,13 @@ textarea { min-height: 150px; resize: vertical; }
 .sala-post > span:nth-child(3) { --post-side: 180deg; }
 .sala-post > span:nth-child(4) { --post-side: 270deg; }
 .sala-plate {
-  top: calc(-21 * var(--sala-unit)); width: max-content;
-  transform: translateZ(calc(10 * var(--sala-unit))) translateX(-50%); backface-visibility: hidden;
-  padding: 0.2em 0.5em; border-radius: 0.38em; font-size: calc(16 * var(--sala-unit)); line-height: 1.4;
+  top: calc(-6.6 * var(--sala-unit)); width: max-content; min-width: 44px; min-height: 44px;
+  transform: translateZ(calc(10 * var(--sala-unit))) translate(-50%, -50%); backface-visibility: hidden;
+  display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer;
+  font-size: calc(16 * var(--sala-unit)); line-height: 1.4;
+}
+.sala-plate b {
+  padding: 0.2em 0.5em; border-radius: 0.38em;
   color: var(--ink); background: var(--surface); box-shadow: 0 2px 0 var(--pv-beam);
 }
 .sala-eaves { --top: var(--pv-roof2); top: calc(-72 * var(--sala-unit)); }
@@ -761,6 +766,22 @@ textarea { min-height: 150px; resize: vertical; }
   clip-path: polygon(50% 0%, 66% 40%, 90% 64%, 72% 87%, 100% 100%, 0 100%, 28% 87%, 10% 64%, 34% 40%);
 }
 .sala-finial::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--pv-base), transparent); }
+
+.sala-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.sala-pills button {
+  min-width: 44px; min-height: 44px; max-width: 100%; padding: 4px 12px; border: 1px solid var(--edge); border-radius: 999px;
+  color: var(--ink); background: var(--surface); font-size: .875rem; cursor: pointer; overflow-wrap: anywhere;
+}
+.sala-plate[data-active] b, .sala-pills button[aria-pressed="true"] {
+  color: var(--mint-ink); background: color-mix(in srgb, var(--mint) 16%, var(--surface)); box-shadow: inset 0 0 0 2px var(--mint-ink);
+}
+.sala-hint, .sala-card { margin-top: 10px; }
+.sala-hint { color: var(--muted); font-size: .75rem; }
+.sala-card {
+  display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); text-align: start; font-size: .875rem; overflow-wrap: anywhere;
+}
+.sala-card strong { color: var(--mint-ink); }
 
 .aboutrow { display: grid; gap: 22px; text-align: center; }
 .aboutrow h2, .reach h2 { font-size: clamp(1.5rem, 3vw, 1.75rem); }
