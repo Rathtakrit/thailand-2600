@@ -376,6 +376,42 @@ select, input[type="text"], textarea { background: var(--surface); border: 1px s
 .loading-cover { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 20px 20px 0 0; }
 .shot-body > .loading-shape { margin-block: 2px; }
 .score-ring.loading-shape { border-radius: 50%; }
+.loading-copy { visibility: hidden; }
+.loading-copy:lang(th) [lang="en"], .loading-copy:lang(en) [lang="th"] { display: none; }
+.intro.loading-intro { cursor: auto; background: var(--line); }
+.loading-room { display: block; width: 100%; height: 100%; fill: var(--edge); }
+.loading-intro .loading-label { position: absolute; inset: 18px 16px auto; text-align: center; }
+.loading-hero { padding-bottom: calc(clamp(132px, 15vw, 212px) - 28px); }
+.loading-hero-title { margin-block: 10px 16px; }
+.loading-hero-title .loading-title { width: 94%; height: clamp(2rem, 5.2vw, 3.5rem); }
+.loading-hero-title .loading-title:last-child { width: 68%; }
+.loading-hero .lede { min-height: 3lh; }
+.loading-hero .loading-quote { min-height: 2lh; }
+.loading-hero .stats .loading-tile { height: auto; }
+.loading-hero .stats dd { visibility: hidden; }
+.loading-map .map3d { height: auto; }
+.loading-map .chip { height: auto; color: transparent; }
+.loading-hero .btn.loading-shape, .loading-form .btn.loading-shape { display: inline-block; height: auto; background: var(--line); border-color: var(--line); color: transparent; cursor: auto; }
+.loading-form .primary.loading-shape { background: color-mix(in srgb, var(--line), var(--primary) 32%); }
+.loading-pavilion > .loading-shape { height: auto; aspect-ratio: 420 / 328; border-radius: inherit; background: color-mix(in srgb, var(--line), var(--mint) 30%); }
+.loading-pavilion .sala-pills .loading-shape { height: 44px; padding: 4px 13px; border-radius: 999px; font-size: 0.875rem; }
+.loading-pavilion .loading-label { margin-top: 10px; }
+.loading-about-title { --h: clamp(1.9rem, 5vw, 3.25rem); gap: calc(var(--h) * 0.3); }
+.loading-about-title .loading-title { width: min(85%, 640px); height: var(--h); }
+.loading-about-title .loading-title:last-child { width: min(70%, 520px); }
+.loading-about .aboutlede { width: 100%; min-height: 2lh; }
+.loading-about .abouthead .loading-lines { justify-items: center; max-width: none; }
+.loading-about .aboutrow > .loading-title { justify-self: center; width: min(60%, 13rem); height: clamp(1.5rem, 3vw, 1.75rem); }
+.loading-about .aboutsteps .loading-lines, .loading-about .goals .loading-lines { justify-items: center; }
+.loading-about .loading-goal-icon { width: 36px; height: 36px; }
+.loading-form .loading-heading { min-height: calc(clamp(1.5rem, 3vw, 2.125rem) * 1.2); }
+.loading-form .loading-title { flex: 0 1 min(58%, 17rem); height: clamp(1.5rem, 3vw, 2.125rem); }
+.loading-form .loading-tag { margin-block: 0.35rem; }
+.loading-form .problem-topics, .loading-form .problem-regions { margin-top: 16px; }
+.loading-form .loading-input { height: calc(26px + 1.6rem); border-radius: 14px; }
+.loading-form .loading-textarea { height: calc(26px + 6.4rem); }
+.loading-topic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; padding: 12px 6px; border: 2px solid var(--line); border-radius: 16px; background: var(--bg); text-align: center; font-size: 0.875rem; overflow-wrap: anywhere; }
+.loading-topic-icon { width: 44px; height: 44px; border-radius: 28%; background: var(--line); }
 @media (max-width: 760px) {
   .loading-toolbar .loading-heading { width: 100%; }
   .loading-judge { grid-template-columns: minmax(0, 1fr); }
