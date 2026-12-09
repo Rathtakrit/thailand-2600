@@ -49,7 +49,8 @@ export const label = (list: [string, string, string][], key: string, lang: Lang)
 
 const en = {
   sortLabel: "Sort", sectionsLabel: "Sections",
-  tabProblems: "Problems", browse: "Browse problems", propose: "Name a problem", signIn: "Sign in", signOut: "Sign out", howBtn: "How judging works",
+  switchLang: "ไทย", accountMenu: "Account",
+  tabHome: "Home", tabProblems: "Problems", browse: "Browse problems", propose: "Name a problem", signIn: "Sign in", signOut: "Sign out", howBtn: "How judging works",
   h1: "What should Thailand be like in 2600?",
   lede: "Name a problem you see. Pitch a way to fix it. Every pitch is judged in the open on six criteria, first by an AI judge, then by people.",
   quote: "“Thailand 2600 encourages everyone to propose the solution they believe would solve the problem by 2600.”",
@@ -86,7 +87,7 @@ const en = {
   drawBtn: "Draw it", drawOn: "Draw on this picture", drawHint: "Draw with your finger or mouse. Press \"Use this drawing\" when you are done.", drawUndo: "Undo", drawClear: "Clear", drawDone: "Use this drawing", drawCancel: "Cancel", drawColour: "Colour", drawShade: "Dark to light", drawSize: "Line thickness",
   modelLabel: "Add a 3D model (optional)", modelHint: "A .glb file up to 10 MB. Visitors can turn it around.", modelChoose: "Choose a 3D model", modelChange: "Choose another model", modelRemove: "Remove model",
   modelErrType: "That file is not a .glb 3D model. Export your model as .glb and try again.", modelErrBig: "That model is over 10 MB. Export a smaller or simpler one.", modelRotate: "Drag to turn it. Pinch or scroll to zoom.", modelLoading: "Loading the 3D model…", modelAlt: "3D model for the solution:",
-  tabVisuals: "Visualized solutions", visHead: "Visualized solutions", visLede: "Every solution that comes with a drawing, a picture or a 3D model. Open one to read the pitch and its verdict.", visEmpty: "No visualized solutions yet. Pitch a solution and draw it.",
+  tabVisuals: "Gallery", visHead: "Gallery", visLede: "Every solution that comes with a drawing, a picture or a 3D model. Open one to read the pitch and its verdict.", visEmpty: "No visualized solutions yet. Pitch a solution and draw it.",
   forProblem: "For", likesWord: "likes", visHas3d: "3D",
   roomAlt: "A Thai living room today. The TV shows a lively Thailand in the year 2600: green towers, a sky train, air taxis and kites.", introHook: "It is {year} in this room. On the screen, it is already 2600.", tvLabel: "Go to the Thailand 2600 overview",
   mapHint: "Drag to turn the map. Tap a province to see its name.", mapShow: "Show problems in", mapAria: "A 3D map of Thailand's 77 provinces. Use the list of regions beside it to filter.",
@@ -98,7 +99,8 @@ const en = {
 
 const th: typeof en = {
   sortLabel: "เรียงตาม", sectionsLabel: "ส่วนต่าง ๆ ของเว็บไซต์",
-  tabProblems: "ปัญหา", browse: "ดูปัญหาทั้งหมด", propose: "เสนอปัญหา", signIn: "เข้าสู่ระบบ", signOut: "ออกจากระบบ", howBtn: "ตัดสินกันอย่างไร",
+  switchLang: "EN", accountMenu: "บัญชีของฉัน",
+  tabHome: "หน้าแรก", tabProblems: "ปัญหา", browse: "ดูปัญหาทั้งหมด", propose: "เสนอปัญหา", signIn: "เข้าสู่ระบบ", signOut: "ออกจากระบบ", howBtn: "ตัดสินกันอย่างไร",
   h1: "ประเทศไทยปี 2600 ควรเป็นอย่างไร",
   lede: "เห็นปัญหาอะไร บอกได้เลย ใครมีทางแก้ เสนอได้ทันที ทุกข้อเสนอถูกตัดสินอย่างเปิดเผยด้วยเกณฑ์ 6 ข้อ เริ่มจากกรรมการ AI แล้วให้ทุกคนช่วยปรับคะแนน",
   quote: "“Thailand 2600 ชวนทุกคนเสนอทางแก้ที่ตนเชื่อว่าจะแก้ปัญหานั้นได้ภายในปี 2600”",
@@ -135,7 +137,7 @@ const th: typeof en = {
   drawBtn: "วาดเอง", drawOn: "วาดทับภาพนี้", drawHint: "วาดด้วยนิ้วหรือเมาส์ เสร็จแล้วกด \"ใช้ภาพวาดนี้\"", drawUndo: "ย้อนกลับ", drawClear: "ล้าง", drawDone: "ใช้ภาพวาดนี้", drawCancel: "ยกเลิก", drawColour: "สี", drawShade: "เข้มถึงอ่อน", drawSize: "ความหนาของเส้น",
   modelLabel: "ใส่โมเดล 3 มิติ (ไม่บังคับ)", modelHint: "ไฟล์ .glb ขนาดไม่เกิน 10 MB ผู้ชมหมุนดูได้รอบด้าน", modelChoose: "เลือกโมเดล 3 มิติ", modelChange: "เลือกโมเดลอื่น", modelRemove: "ลบโมเดล",
   modelErrType: "ไฟล์นี้ไม่ใช่โมเดล 3 มิติแบบ .glb ส่งออกโมเดลเป็น .glb แล้วลองอีกครั้ง", modelErrBig: "โมเดลนี้ใหญ่เกิน 10 MB ส่งออกให้เล็กหรือเรียบง่ายกว่านี้", modelRotate: "ลากเพื่อหมุน ถ่างนิ้วหรือเลื่อนเพื่อซูม", modelLoading: "กำลังโหลดโมเดล 3 มิติ…", modelAlt: "โมเดล 3 มิติของทางแก้:",
-  tabVisuals: "ทางแก้แบบเห็นภาพ", visHead: "ทางแก้แบบเห็นภาพ", visLede: "ทางแก้ทุกข้อที่มีภาพวาด ภาพประกอบ หรือโมเดล 3 มิติ เปิดดูเพื่ออ่านข้อเสนอและคำตัดสิน", visEmpty: "ยังไม่มีทางแก้แบบเห็นภาพ ลองเสนอทางแก้แล้ววาดดู",
+  tabVisuals: "แกลเลอรี", visHead: "แกลเลอรี", visLede: "ทางแก้ทุกข้อที่มีภาพวาด ภาพประกอบ หรือโมเดล 3 มิติ เปิดดูเพื่ออ่านข้อเสนอและคำตัดสิน", visEmpty: "ยังไม่มีทางแก้แบบเห็นภาพ ลองเสนอทางแก้แล้ววาดดู",
   forProblem: "สำหรับปัญหา", likesWord: "ถูกใจ", visHas3d: "3 มิติ",
   roomAlt: "ห้องนั่งเล่นไทยในวันนี้ โทรทัศน์กำลังฉายภาพประเทศไทยที่มีชีวิตชีวาในปี 2600 ตึกสีเขียว รถไฟลอยฟ้า แท็กซี่บินได้ และว่าว", introHook: "เวลาพลิกผ่านไปไวกว่าโฆษณาในโทรทัศน์เสียอีก อยากรู้จังว่าในอนาคตปี 2600 จะเป็นอย่างไร", tvLabel: "ไปยังภาพรวมประเทศไทยปี 2600",
   mapHint: "ลากเพื่อหมุนแผนที่ แตะจังหวัดเพื่อดูชื่อ", mapShow: "ดูปัญหาใน", mapAria: "แผนที่ 3 มิติของ 77 จังหวัดในประเทศไทย ใช้รายชื่อภูมิภาคด้านข้างเพื่อกรอง",

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins, Prompt } from "next/font/google";
 import { Suspense } from "react";
 import Header from "@/components/Header";
@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   title: "Thailand 2600",
   description: "Name a problem in Thailand, pitch the solution you believe would solve it by B.E. 2600, and have it judged in the open.",
 };
+
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
