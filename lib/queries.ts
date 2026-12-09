@@ -24,7 +24,7 @@ export async function listProblems(filter: { region?: string; cat?: string; sort
   const where = and(filter.region ? eq(problems.region, filter.region) : undefined, filter.cat ? eq(problems.cat, filter.cat) : undefined);
   const order = filter.sort === "seen" ? desc(seen) : filter.sort === "sol" ? desc(sols) : desc(problems.createdAt);
   return db
-    .select({ id: problems.id, title: problems.title, body: problems.body, cat: problems.cat, region: problems.region, example: problems.example, seen, sols })
+    .select({ id: problems.id, title: problems.title, body: problems.body, cat: problems.cat, region: problems.region, example: problems.example, seen, sols, total: sql<number>`count(*) over ()::int` })
     .from(problems)
     .leftJoin(voteTotals, eq(problems.id, voteTotals.problemId))
     .leftJoin(solutionTotals, eq(problems.id, solutionTotals.problemId))
