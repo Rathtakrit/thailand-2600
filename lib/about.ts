@@ -49,7 +49,13 @@ const en = {
   contactLede: "Teachers, students, researchers, funders: say hi.",
   contactOn: "on GitHub",
   feedback: "Feedback",
-  feedbackSoon: "A feedback form is coming soon. Until then, reach us on GitHub.",
+  feedbackLabel: "What should we change or add?",
+  feedbackNote: "Only the two people who make this site will read your message.",
+  feedbackSend: "Send",
+  feedbackSignIn: "Sign in to send feedback",
+  feedbackSent: "Thanks, we got your message.",
+  feedbackShort: "Please write at least 10 characters.",
+  feedbackLimit: "You have sent 5 today. Try again tomorrow.",
 };
 
 const th: typeof en = {
@@ -95,7 +101,13 @@ const th: typeof en = {
   contactLede: "ครู นักเรียน นักวิจัย ผู้ให้ทุน ทักมาได้เลย",
   contactOn: "บน GitHub",
   feedback: "ส่งความคิดเห็น",
-  feedbackSoon: "แบบฟอร์มรับความคิดเห็นกำลังจะมาเร็ว ๆ นี้ ระหว่างนี้ติดต่อเราได้ทาง GitHub",
+  feedbackLabel: "อยากให้เราปรับหรือเพิ่มอะไรบ้าง?",
+  feedbackNote: "มีแค่เราสองคนที่ทำเว็บนี้ที่จะอ่านข้อความของคุณ",
+  feedbackSend: "ส่ง",
+  feedbackSignIn: "เข้าสู่ระบบเพื่อส่งความคิดเห็น",
+  feedbackSent: "ขอบคุณ เราได้รับข้อความของคุณแล้ว",
+  feedbackShort: "กรุณาเขียนอย่างน้อย 10 ตัวอักษร",
+  feedbackLimit: "วันนี้คุณส่งครบ 5 ข้อความแล้ว ลองใหม่พรุ่งนี้นะ",
 };
 
 export const aboutText = (lang: Lang) => (lang === "th" ? th : en);

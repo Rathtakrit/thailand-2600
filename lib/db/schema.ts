@@ -135,3 +135,15 @@ export const reports = pgTable(
   },
   (t) => [primaryKey({ columns: [t.solutionId, t.reporterId] })],
 );
+
+/** One message sent with the feedback form on the About page. Only moderators read it. */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: text("id").primaryKey(),
+    body: text("body").notNull(),
+    authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("feedback_author_created").on(t.authorId, t.createdAt)],
+);

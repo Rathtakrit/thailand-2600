@@ -1,5 +1,8 @@
+import Link from "next/link";
+import { sendFeedback } from "@/app/actions";
 import Flutter from "@/components/Flutter";
 import Pavilion3D from "@/components/Pavilion3D";
+import SubmitButton from "@/components/SubmitButton";
 import { aboutText, CONTACTS } from "@/lib/about";
 import { getContext } from "@/lib/session";
 
@@ -54,9 +57,10 @@ function AboutIcon({ path, className }: { path: string; className?: string }) {
   );
 }
 
-export default async function About() {
-  const { lang } = await getContext();
+export default async function About({ searchParams }: { searchParams: Promise<{ feedback?: string | string[] }> }) {
+  const [{ lang, userId }, { feedback }] = await Promise.all([getContext(), searchParams]);
   const a = aboutText(lang);
+  const status = feedback === "sent" ? a.feedbackSent : feedback === "short" ? a.feedbackShort : feedback === "limit" ? a.feedbackLimit : null;
   return (
     <div className="pav">
       <Flutter />
@@ -124,9 +128,21 @@ export default async function About() {
           <div>
             <h2 id="about-contact">{a.contactHead}</h2>
             <p>{a.contactLede}</p>
-            <details className="fb">
+            <details className="fb" id="feedback" open={status !== null}>
               <summary className="btn"><span aria-hidden="true">✉</span> {a.feedback}</summary>
-              <p className="small">{a.feedbackSoon}</p>
+              {status && <p className="small" role="status">{status}</p>}
+              {!userId ? (
+                <Link className="btn fb-send" href="/signin?next=%2Fabout">{a.feedbackSignIn}</Link>
+              ) : feedback !== "sent" && (
+                <form className="form" action={sendFeedback}>
+                  <div className="field">
+                    <label htmlFor="feedback-body">{a.feedbackLabel}</label>
+                    <textarea id="feedback-body" name="body" required minLength={10} maxLength={2000} rows={4} aria-describedby="feedback-note" />
+                    <p className="small" id="feedback-note">{a.feedbackNote}</p>
+                  </div>
+                  <div><SubmitButton className="btn fb-send">{a.feedbackSend}</SubmitButton></div>
+                </form>
+              )}
             </details>
           </div>
           <ul className="people">

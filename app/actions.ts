@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, gte } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -15,7 +15,7 @@ import { isModerator, removeVisual } from "@/lib/moderation";
 import { safeNext } from "@/lib/next-path";
 import { clampScore, CRIT_KEYS, type Scores } from "@/lib/scoring";
 
-const { problems, solutions, comments, likes, votes, reviews, translations, files, reports } = schema;
+const { problems, solutions, comments, likes, votes, reviews, translations, files, reports, feedback } = schema;
 
 async function requireUser(next: string | (() => Promise<string>) = "/"): Promise<string> {
   const session = await auth();
@@ -61,6 +61,19 @@ export async function signInWith(form: FormData) {
 
 export async function signOutNow() {
   await signOut({ redirectTo: "/" });
+}
+
+export async function sendFeedback(form: FormData) {
+  const authorId = await requireUser("/about");
+  const body = text(form, "body", 2000);
+  if (body.length < 10) redirect("/about?feedback=short#feedback");
+  const db = await getDb();
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [{ total }] = await db.select({ total: count() }).from(feedback)
+    .where(and(eq(feedback.authorId, authorId), gte(feedback.createdAt, since)));
+  if (total >= 5) redirect("/about?feedback=limit#feedback");
+  await db.insert(feedback).values({ id: newId("f"), body, authorId });
+  redirect("/about?feedback=sent#feedback");
 }
 
 export async function createProblem(form: FormData) {
