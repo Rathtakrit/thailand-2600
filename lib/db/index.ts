@@ -16,7 +16,7 @@ const g = globalThis as unknown as { __th2600db?: Promise<DB> };
 
 // On Cloudflare (STORAGE=r2 comes from wrangler.jsonc) we connect through Hyperdrive, which keeps
 // warm connections to Supabase, so a new connection costs one hop to the nearest data centre instead
-// of a full login in Singapore. `npm run dev` and drizzle-kit use DATABASE_URL directly.
+// of a full login in Tokyo. `npm run dev` and drizzle-kit use DATABASE_URL directly.
 function hostedUrl() {
   if (process.env.STORAGE !== "r2") return process.env.DATABASE_URL;
   const env = getCloudflareContext().env as { HYPERDRIVE?: { connectionString: string } };
