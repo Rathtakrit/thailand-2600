@@ -1,8 +1,11 @@
+import { EXAMPLE_FILES } from "@/lib/db/seed";
 import { readUpload } from "@/lib/files";
 
 /** Serves one uploaded picture or 3D model. Removed files must disappear within an hour. */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const sample = EXAMPLE_FILES.find((f) => f.id === id);
+  if (sample) return Response.redirect(new URL(`/samples/${sample.name}.glb`, request.url), 308);
   const file = await readUpload(id);
   if (!file) return new Response("Not found", { status: 404 });
   return new Response(new Blob([file.bytes as BlobPart]), {

@@ -1,4 +1,4 @@
-import type { Lang } from "./content";
+import type { CritKey, Lang } from "./content";
 
 /** The people to contact. GitHub profile links only: no personal email addresses in a public repo. */
 export const CONTACTS = [
@@ -12,6 +12,15 @@ const en = {
   title: "Say what is wrong. Show how to fix it.",
   lede: "B.E. 2600 is about 30 years away. Long enough to change big things, close enough to live in.",
   pavilionLabel: "Pavilion of the six scoring criteria",
+  pavilionHint: "Drag to turn it. Tap a pillar to see what it holds up.",
+  pillars: {
+    impact: "The judge looks for a clear change in daily life and an explanation of who benefits.",
+    feasible: "The judge looks for practical first steps, who will take them, and how they will be paid for.",
+    equity: "The judge looks for barriers that could leave people out and how the idea would remove them.",
+    sustain: "The judge looks for a way to keep the idea running without draining natural resources or public funds.",
+    evidence: "The judge looks for data or examples that show why the idea could work here.",
+    hope: "The judge looks for a new possibility for Thailand that people can picture in everyday life.",
+  } satisfies Record<CritKey, string>,
   howHead: "How it works",
   steps: [
     ["Name a problem", "Smoke, floods, a school with no teacher."],
@@ -49,6 +58,15 @@ const th: typeof en = {
   title: "บอกว่าอะไรคือปัญหา แล้วแสดงว่าจะแก้อย่างไร",
   lede: "พ.ศ. 2600 อยู่ห่างออกไปราว 30 ปี นานพอจะเปลี่ยนเรื่องใหญ่ และใกล้พอที่เราจะได้อยู่เห็น",
   pavilionLabel: "ศาลาเกณฑ์การให้คะแนนทั้งหกข้อ",
+  pavilionHint: "ลากเพื่อหมุน แตะเสาเพื่อดูว่าค้ำอะไรไว้",
+  pillars: {
+    impact: "ผู้ให้คะแนนดูว่าข้อเสนอจะทำให้ชีวิตประจำวันดีขึ้นอย่างไร และใครจะได้ประโยชน์",
+    feasible: "ผู้ให้คะแนนดูว่าจะเริ่มลงมืออย่างไร ใครรับผิดชอบ และใช้งบจากไหน",
+    equity: "ผู้ให้คะแนนดูว่ามีอุปสรรคอะไรที่อาจทำให้บางคนเข้าไม่ถึง และข้อเสนอจะลดอุปสรรคเหล่านั้นอย่างไร",
+    sustain: "ผู้ให้คะแนนดูว่าจะทำให้ข้อเสนอนี้เดินหน้าต่อได้อย่างไร โดยไม่ใช้ทรัพยากรธรรมชาติหรืองบรัฐจนเกินกำลัง",
+    evidence: "ผู้ให้คะแนนมองหาข้อมูลหรือตัวอย่างที่ช่วยอธิบายว่าทำไมข้อเสนอนี้จึงน่าจะใช้ได้ในพื้นที่นี้",
+    hope: "ผู้ให้คะแนนมองหาแนวคิดใหม่ที่ช่วยให้คนจินตนาการได้ว่าชีวิตประจำวันในไทยจะเปลี่ยนไปอย่างไร",
+  },
   howHead: "ใช้งานอย่างไร",
   steps: [
     ["บอกปัญหา", "ควัน น้ำท่วม หรือโรงเรียนที่ไม่มีครู"],

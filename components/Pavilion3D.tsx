@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
+import { aboutText } from "@/lib/about";
 import { CRITERIA, type Lang } from "@/lib/content";
+import SalaControls from "./SalaControls";
 
 const sides = CRITERIA.map((_, i) => i * 60);
 const unit = (n: number) => `calc(${n} * var(--sala-unit))`;
@@ -34,31 +36,30 @@ function Roof({ kind, radius, rise }: { kind: string; radius: number; rise: numb
   );
 }
 
-export default function Pavilion3D({ lang, label }: { lang: Lang; label: string }) {
+export default function Pavilion3D({ lang }: { lang: Lang }) {
+  const a = aboutText(lang);
+  const pillars = CRITERIA.map((c) => ({
+    name: c[lang],
+    question: lang === "th" ? c.dth : c.den,
+    explanation: a.pillars[c.k],
+  }));
+
   return (
-    <figure className="sala" tabIndex={0} aria-labelledby="sala-caption">
-      <div className="sala-stage" aria-hidden="true">
-        <div className="sala-view">
-          <div className="sala-turn">
-            <Ring kind="sala-plinth" radius={191} />
-            <Ring kind="sala-floor" radius={173} />
-            {CRITERIA.map((c, i) => (
-              <div className="sala-post" key={c.k} style={angle(sides[i])}>
-                <span /><span /><span /><span />
-                <b className="sala-plate">{c[lang]}</b>
-              </div>
-            ))}
-            <Ring kind="sala-beam" radius={148} />
-            <Roof kind="sala-eaves" radius={183} rise={83} />
-            <Roof kind="sala-crown" radius={118} rise={90} />
-            <span className="sala-finial" />
-          </div>
+    <SalaControls label={a.pavilionLabel} hint={a.pavilionHint} pillars={pillars}>
+      <Ring kind="sala-plinth" radius={191} />
+      <Ring kind="sala-floor" radius={173} />
+      {CRITERIA.map((c, i) => (
+        <div className="sala-post" key={c.k} style={angle(sides[i])}>
+          <span /><span /><span /><span />
+          <button type="button" className="sala-plate" tabIndex={-1} data-pillar={i}>
+            <b>{c[lang]}</b>
+          </button>
         </div>
-      </div>
-      <figcaption className="sr-only" id="sala-caption">{label}</figcaption>
-      <ul className="sr-only">
-        {CRITERIA.map((c) => <li key={c.k}>{c[lang]}</li>)}
-      </ul>
-    </figure>
+      ))}
+      <Ring kind="sala-beam" radius={148} />
+      <Roof kind="sala-eaves" radius={183} rise={83} />
+      <Roof kind="sala-crown" radius={118} rise={90} />
+      <span className="sala-finial" />
+    </SalaControls>
   );
 }

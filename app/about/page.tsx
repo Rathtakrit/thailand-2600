@@ -62,7 +62,7 @@ export default async function About() {
       <Flutter />
       <div className="wrap page about">
         <header className="abouthead">
-          <Pavilion3D lang={lang} label={a.pavilionLabel} />
+          <Pavilion3D lang={lang} />
           <p className="eyebrow">{a.eyebrow}</p>
           <h1>{a.title}</h1>
           <p className="aboutlede">{a.lede}</p>

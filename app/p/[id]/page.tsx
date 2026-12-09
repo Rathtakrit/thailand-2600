@@ -181,7 +181,22 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
           const basis = !final ? "" : final.hasAi ? (final.people ? `${t.aiPlus} ${final.people}` : t.aiOnly) : `${t.peopleOnly} ${final.people}`;
           return (
             <article className="sol" key={s.id} id={`s-${s.id}`}>
-              <div className="solintro">
+              <div className="solmain">
+                <div>
+                  <p className="solrank num">#{rank}</p>
+                  <h3>{sTr?.title ?? s.title}</h3>
+                  <div className="muted small">
+                    {s.authorName ?? t.someone} · {fmtDate(s.createdAt, lang)}{" "}
+                    <TrControl kind="solution" id={s.id} problemId={problemId} foreign={isForeign(s.title + s.body, lang)} translated={tr.has(`solution:${s.id}`)} showOrig={showOrig} newest={newest} canAsk={canAsk} t={t} />
+                  </div>
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {s.imageId ? <img className="vis" src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" /> : null}
+                {s.modelId ? <ModelView src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
+                <p className="prose">{sTr?.body ?? s.body}</p>
+              </div>
+
+              <div className="judge">
                 <div className="solside">
                   {final && <Radar final={final.by} ai={s.ai?.scores ?? null} lang={lang} />}
                   {final ? (
@@ -198,39 +213,27 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                     </form>
                   ) : null}
                 </div>
-
-                <div className="solmain">
-                  <div>
-                    <p className="solrank num">#{rank}</p>
-                    <h3>{sTr?.title ?? s.title}</h3>
-                    <div className="muted small">
-                      {s.authorName ?? t.someone} · {fmtDate(s.createdAt, lang)}{" "}
-                      <TrControl kind="solution" id={s.id} problemId={problemId} foreign={isForeign(s.title + s.body, lang)} translated={tr.has(`solution:${s.id}`)} showOrig={showOrig} newest={newest} canAsk={canAsk} t={t} />
+                {final && (
+                  <div className="judge-detail">
+                    <div className="crows">
+                      {CRITERIA.map((c) => <div className="crow" key={c.k}>
+                        <span className="muted">{c[lang]}</span>
+                        <strong className="num">{final.by[c.k].toFixed(1)}</strong>
+                        <span className="bar" aria-hidden="true"><i style={{ width: `${final.by[c.k] * 10}%` }} /></span>
+                      </div>)}
                     </div>
+                    {s.ai && <details className="score-notes">
+                      <summary>{t.whyScores}</summary>
+                      <ul>
+                        {CRITERIA.map((c) => {
+                          const note = sTr?.[`n_${c.k}`] ?? s.ai?.notes[c.k];
+                          return <li key={c.k}><strong>{c[lang]}</strong> · {t.ai} {s.ai?.scores[c.k]}{note ? ` · ${note}` : ""}</li>;
+                        })}
+                      </ul>
+                    </details>}
                   </div>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {s.imageId ? <img className="vis" src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" /> : null}
-                  {s.modelId ? <ModelView src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
-                  <p className="prose">{sTr?.body ?? s.body}</p>
-                </div>
+                )}
               </div>
-
-              {final && <div className="crows">
-                {CRITERIA.map((c) => <div className="crow" key={c.k}>
-                  <span className="muted">{c[lang]}</span>
-                  <strong className="num">{final.by[c.k].toFixed(1)}</strong>
-                  <span className="bar" aria-hidden="true"><i style={{ width: `${final.by[c.k] * 10}%` }} /></span>
-                </div>)}
-              </div>}
-              {s.ai && <details className="score-notes">
-                <summary>{t.whyScores}</summary>
-                <ul>
-                  {CRITERIA.map((c) => {
-                    const note = sTr?.[`n_${c.k}`] ?? s.ai?.notes[c.k];
-                    return <li key={c.k}><strong>{c[lang]}</strong> · {t.ai} {s.ai?.scores[c.k]}{note ? ` · ${note}` : ""}</li>;
-                  })}
-                </ul>
-              </details>}
 
               {s.ai && <dl className="verdict">
                 {(["objection", "improve", "vision"] as const).map((key) => s.ai?.[key] && (
