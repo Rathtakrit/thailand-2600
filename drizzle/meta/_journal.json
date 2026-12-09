@@ -50,6 +50,13 @@
       "when": 1796802317212,
       "tag": "0006_pink_nextwave",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796823241309,
+      "tag": "0007_abnormal_azazel",
+      "breakpoints": true
     }
   ]
 }

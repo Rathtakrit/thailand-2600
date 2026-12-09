@@ -9,6 +9,7 @@ export default async function Visuals() {
   await connection();
   const [lang, items] = await Promise.all([getLang(), listVisuals()]);
   const t = dict(lang);
+  let modelCount = 0;
   return (
     <div className="wrap page">
       <div className="pagehead">
@@ -33,7 +34,7 @@ export default async function Visuals() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" />
               ) : (
-                <ModelView preview src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} loading={t.modelLoading} />
+                <ModelView preview autoLoad={++modelCount <= 4} src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} loading={t.modelLoading} />
               )}
               <div className="shot-body">
                 <h2>{s.title}</h2>

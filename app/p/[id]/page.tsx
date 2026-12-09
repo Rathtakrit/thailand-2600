@@ -148,6 +148,12 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
   const ordered = ranked.map((entry, index) => ({ ...entry, rank: index + 1 }));
   if (newest) ordered.sort((a, b) => b.s.createdAt.getTime() - a.s.createdAt.getTime());
   const anyPending = ranked.some((r) => r.status === "pending");
+  const commentsBySolution = new Map<string, typeof comments>();
+  for (const c of comments) {
+    const list = commentsBySolution.get(c.solutionId);
+    if (list) list.push(c);
+    else commentsBySolution.set(c.solutionId, [c]);
+  }
 
   return (
     <>
@@ -172,7 +178,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
           <PitchButton signIn={userId ? undefined : signIn} t={t} />
         </div>}
         {ordered.map(({ s, status, final, rank }) => {
-          const cs = comments.filter((c) => c.solutionId === s.id);
+          const cs = commentsBySolution.get(s.id) ?? [];
           const isLiked = liked.has(s.id);
           const sTr = pick("solution", s.id);
           const mine = myReviews.get(s.id);

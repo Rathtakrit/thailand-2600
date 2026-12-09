@@ -1,7 +1,7 @@
 "use server";
 
 import { and, count, eq, gte } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -83,6 +83,8 @@ export async function createProblem(form: FormData) {
   if (title.length < 6 || body.length < 30 || !CATS.some((c) => c[0] === cat) || !REGIONS.some((r) => r[0] === region)) return;
   const id = newId("p");
   await (await getDb()).insert(problems).values({ id, title, body, cat, region, authorId: userId });
+  updateTag("problems");
+  updateTag("home-stats");
   redirect("/p/" + id);
 }
 
@@ -109,6 +111,10 @@ export async function createSolution(form: FormData) {
   if (judgeNow) after(() => runJudge(id));
   // Tidy up pictures and models that were uploaded but never posted.
   after(() => deleteUnusedUploads().catch((err) => console.error("Upload clean-up failed", err)));
+  updateTag(`problem:${problemId}`);
+  updateTag("problems");
+  updateTag("home-stats");
+  if (imageId || modelId) updateTag("visuals");
   refresh();
 }
 
@@ -123,6 +129,7 @@ export async function askJudge(form: FormData) {
   if (!(await takeAiTurn(userId, "judge"))) redirect(`/p/${s.problemId}?limit=1`);
   await db.update(solutions).set({ aiStatus: "pending", aiAt: new Date() }).where(eq(solutions.id, id));
   after(() => runJudge(id));
+  updateTag(`problem:${s.problemId}`);
   refresh();
 }
 
@@ -131,10 +138,13 @@ export async function saveReview(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
   const db = await getDb();
-  const [s] = await db.select({ id: solutions.id }).from(solutions).where(eq(solutions.id, solutionId));
+  const [s] = await db.select({ id: solutions.id, problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, solutionId));
   if (!s) return;
   const scores = Object.fromEntries(CRIT_KEYS.map((k) => [k, clampScore(form.get(k))])) as Scores;
   await db.insert(reviews).values({ userId, solutionId, scores }).onConflictDoUpdate({ target: [reviews.userId, reviews.solutionId], set: { scores, createdAt: new Date() } });
+  updateTag(`problem:${s.problemId}`);
+  updateTag("top-pitches");
+  updateTag("visuals");
   refresh();
 }
 
@@ -168,7 +178,10 @@ export async function translate(form: FormData) {
   if (!(await takeAiTurn(userId, "translate"))) redirect(`/p/${problemId}?limit=1`);
   try {
     const data = await translateFields(fields, lang);
-    if (data) await db.insert(translations).values({ kind, refId: id, lang, data }).onConflictDoNothing();
+    if (data) {
+      await db.insert(translations).values({ kind, refId: id, lang, data }).onConflictDoNothing();
+      if (problemId) updateTag(`problem:${problemId}`);
+    }
   } catch (err) {
     console.error("Translation failed for", kind, id, err);
   }
@@ -180,9 +193,10 @@ export async function addComment(form: FormData) {
   const solutionId = text(form, "solutionId", 40), body = text(form, "body", 600);
   if (!body) return;
   const db = await getDb();
-  const [s] = await db.select({ id: solutions.id }).from(solutions).where(eq(solutions.id, solutionId));
+  const [s] = await db.select({ id: solutions.id, problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, solutionId));
   if (!s) return;
   await db.insert(comments).values({ id: newId("c"), solutionId, body, authorId: userId });
+  updateTag(`problem:${s.problemId}`);
   refresh();
 }
 
@@ -190,12 +204,14 @@ export async function toggleLike(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
   const db = await getDb();
-  const [s] = await db.select({ id: solutions.id }).from(solutions).where(eq(solutions.id, solutionId));
+  const [s] = await db.select({ id: solutions.id, problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, solutionId));
   if (!s) return;
   const mine = and(eq(likes.userId, userId), eq(likes.solutionId, solutionId));
   const [had] = await db.select().from(likes).where(mine);
   if (had) await db.delete(likes).where(mine);
   else await db.insert(likes).values({ userId, solutionId }).onConflictDoNothing();
+  updateTag(`problem:${s.problemId}`);
+  updateTag("visuals");
   refresh();
 }
 
@@ -209,6 +225,8 @@ export async function toggleVote(form: FormData) {
   const [had] = await db.select().from(votes).where(mine);
   if (had) await db.delete(votes).where(mine);
   else await db.insert(votes).values({ userId, problemId }).onConflictDoNothing();
+  updateTag(`problem:${problemId}`);
+  updateTag("problems");
   refresh();
 }
 
@@ -227,15 +245,31 @@ export async function removeOwn(form: FormData) {
     const attached = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(eq(solutions.problemId, id));
     await db.delete(problems).where(eq(problems.id, id));
     await deleteUploads(attached.flatMap((s) => [s.imageId, s.modelId]));
+    updateTag(`problem:${id}`);
+    updateTag("problems");
+    updateTag("home-stats");
+    updateTag("top-pitches");
+    updateTag("visuals");
     redirect("/problems");
   }
   if (kind === "solution") {
-    const [mine] = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));
+    const [mine] = await db.select({ problemId: solutions.problemId, imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));
     if (!mine) return;
     await db.delete(solutions).where(eq(solutions.id, id));
     await deleteUploads([mine.imageId, mine.modelId]);
+    updateTag(`problem:${mine.problemId}`);
+    updateTag("problems");
+    updateTag("home-stats");
+    updateTag("top-pitches");
+    if (mine.imageId || mine.modelId) updateTag("visuals");
   }
-  if (kind === "comment") await db.delete(comments).where(and(eq(comments.id, id), eq(comments.authorId, userId)));
+  if (kind === "comment") {
+    const [deleted] = await db.delete(comments).where(and(eq(comments.id, id), eq(comments.authorId, userId))).returning({ solutionId: comments.solutionId });
+    if (deleted) {
+      const [s] = await db.select({ problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, deleted.solutionId));
+      if (s) updateTag(`problem:${s.problemId}`);
+    }
+  }
   refresh();
 }
 
@@ -255,7 +289,12 @@ export async function moderateVisual(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
   if (!isModerator(userId)) return;
   const solutionId = text(form, "solutionId", 40), what = String(form.get("what"));
-  if (what === "image" || what === "model") await removeVisual(solutionId, what);
-  else if (what === "keep") await (await getDb()).delete(reports).where(eq(reports.solutionId, solutionId));
+  if (what === "image" || what === "model") {
+    const problemId = await removeVisual(solutionId, what);
+    if (problemId) {
+      updateTag(`problem:${problemId}`);
+      updateTag("visuals");
+    }
+  } else if (what === "keep") await (await getDb()).delete(reports).where(eq(reports.solutionId, solutionId));
   refresh();
 }

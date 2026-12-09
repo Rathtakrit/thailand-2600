@@ -12,7 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     headers: {
       "Content-Type": file.contentType,
       "Content-Length": String(file.bytes.byteLength),
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "public, max-age=3600",
       // The browser must treat the file as the type we checked, never guess.
       "X-Content-Type-Options": "nosniff",
     },

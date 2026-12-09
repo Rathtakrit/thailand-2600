@@ -7,7 +7,7 @@ import { createElement, useEffect, useRef, useState } from "react";
  * downloaded when a model comes near the screen, and only in the browser.
  */
 
-export default function ModelView({ src, alt, hint, loading, preview }: { src: string; alt: string; hint?: string; loading: string; preview?: boolean }) {
+export default function ModelView({ src, alt, hint, loading, preview, autoLoad = true }: { src: string; alt: string; hint?: string; loading: string; preview?: boolean; autoLoad?: boolean }) {
   const placeholder = useRef<HTMLElement>(null);
   const [requested, setRequested] = useState(false);
   const [state, setState] = useState<"waiting" | "ready" | "failed">("waiting");
@@ -22,15 +22,17 @@ export default function ModelView({ src, alt, hint, loading, preview }: { src: s
     if (!node || requested) return;
     const link = preview ? node.closest("a") : null;
     link?.addEventListener("focus", load);
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) load();
-    }, { rootMargin: "300px" });
+    const observer = !autoLoad || typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting) load();
+        }, { rootMargin: "150px" });
     observer?.observe(node);
     return () => {
       link?.removeEventListener("focus", load);
       observer?.disconnect();
     };
-  }, [preview, requested]);
+  }, [autoLoad, preview, requested]);
 
   useEffect(() => {
     if (!requested) return;
@@ -56,7 +58,9 @@ export default function ModelView({ src, alt, hint, loading, preview }: { src: s
     return state === "ready" ? (
       createElement("model-viewer", { src, alt, "auto-rotate": rotate ? "" : undefined, "auto-rotate-delay": "0", "camera-orbit": "30deg 65deg auto", "interaction-prompt": "none", loading: "lazy", class: "shotmodel" })
     ) : (
-      <span className="shotmodel" ref={placeholder} onPointerDown={load} role={requested && state === "waiting" ? "status" : undefined}>{loading}</span>
+      <span className="shotmodel" ref={placeholder} onPointerEnter={load} onPointerDown={load} role={requested && state === "waiting" ? "status" : undefined}>
+        {requested || autoLoad ? loading : "3D"}
+      </span>
     );
   }
 
