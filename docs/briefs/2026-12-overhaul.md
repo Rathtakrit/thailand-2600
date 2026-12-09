@@ -16,7 +16,7 @@ room, the TV jump and the 3D map stay as they are.
 | Solutions | The radar stays. The six criteria become tiles, the AI verdict becomes three coloured notes, and the actions share one row | The score is easier to find. The full verdict is still shown. |
 | Forms | Topic tiles and region chips on "Name a problem". The pitch form has three labelled parts and Draw, Picture and 3D model tiles | Dropdowns hid the choices. Two paragraphs of help were too much. |
 | Home | Light touch: two buttons, the quote kept, a "Top pitches right now" strip, and a shorter "How judging works" | Home now shows real ideas, not only instructions. |
-| Speed | The model viewer loads only when a model scrolls near. The drawing pad loads only when opened. Two font weights instead of four. Session reads are shared within a request. Problems are counted once | Measured on a production build on our server (audit of `a074e1e`): the model viewer is 333 KB compressed, and the fonts are 8 files totalling 58 KB. |
+| Speed | The model viewer loads only when a model scrolls near. The drawing pad loads only when opened. Three font weights instead of four (700 stays because the Home headline uses it). Session reads are shared within a request. Problems are counted once | Measured on a production build on our server (audit of `a074e1e`): the model viewer is 333 KB compressed, and the fonts are 8 files totalling 58 KB. |
 
 ## Left for later
 - Smaller picture variants for gallery cards. These need resizing at upload and a new database column, and previews share the live database.
