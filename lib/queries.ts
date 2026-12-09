@@ -24,7 +24,7 @@ export async function listProblems(filter: { region?: string; cat?: string; sort
   const where = and(filter.region ? eq(problems.region, filter.region) : undefined, filter.cat ? eq(problems.cat, filter.cat) : undefined);
   const order = filter.sort === "seen" ? desc(seen) : filter.sort === "sol" ? desc(sols) : desc(problems.createdAt);
   return db
-    .select({ id: problems.id, title: problems.title, body: problems.body, cat: problems.cat, region: problems.region, example: problems.example, seen, sols })
+    .select({ id: problems.id, title: problems.title, body: problems.body, cat: problems.cat, region: problems.region, example: problems.example, seen, sols, total: sql<number>`count(*) over ()::int` })
     .from(problems)
     .leftJoin(voteTotals, eq(problems.id, voteTotals.problemId))
     .leftJoin(solutionTotals, eq(problems.id, solutionTotals.problemId))
@@ -35,12 +35,35 @@ export async function listProblems(filter: { region?: string; cat?: string; sort
 
 export async function homeStats() {
   const db = await getDb();
-  const [[p], [s], byRegion] = await Promise.all([
-    db.select({ n: count() }).from(problems),
+  const [[s], byRegion] = await Promise.all([
     db.select({ n: count() }).from(solutions),
     db.select({ region: problems.region, n: count() }).from(problems).groupBy(problems.region),
   ]);
-  return { problems: p.n, solutions: s.n, byRegion: Object.fromEntries(byRegion.map((r) => [r.region, r.n])) as Record<string, number> };
+  return { problems: byRegion.reduce((total, r) => total + r.n, 0), solutions: s.n, byRegion: Object.fromEntries(byRegion.map((r) => [r.region, r.n])) as Record<string, number> };
+}
+
+export async function topPitches(limit = 3) {
+  const db = await getDb();
+  const reviewScores = db
+    .select({ solutionId: reviews.solutionId, scores: sql<Scores[]>`jsonb_agg(${reviews.scores})`.as("scores") })
+    .from(reviews)
+    .groupBy(reviews.solutionId)
+    .as("review_scores");
+  const aiScores = sql<Scores | null>`nullif(${solutions.ai}->'scores', 'null'::jsonb)`;
+  const rows = await db.select({
+    id: solutions.id, title: solutions.title, problemId: problems.id, problemTitle: problems.title, cat: problems.cat,
+    aiScores, scores: reviewScores.scores,
+  })
+    .from(solutions)
+    .innerJoin(problems, eq(problems.id, solutions.problemId))
+    .leftJoin(reviewScores, eq(reviewScores.solutionId, solutions.id))
+    .where(or(isNotNull(aiScores), isNotNull(reviewScores.solutionId)))
+    .orderBy(desc(solutions.createdAt), asc(solutions.id))
+    .limit(300);
+  return rows.flatMap(({ aiScores, scores, ...pitch }) => {
+    const final = finalScore(aiScores, scores ?? []);
+    return final ? [{ ...pitch, total: final.total }] : [];
+  }).sort((a, b) => b.total - a.total).slice(0, limit);
 }
 
 export async function getProblemHeader(id: string, userId: string | null, lang: Lang) {
@@ -147,13 +170,12 @@ export async function listVisuals() {
   const rows = await db.with(gallery)
     .select({
       id: solutions.id, title: solutions.title, problemId: solutions.problemId, problemTitle: problems.title,
-      imageId: solutions.imageId, modelId: solutions.modelId, ai: solutions.ai, authorName: users.name,
+      imageId: solutions.imageId, modelId: solutions.modelId, ai: solutions.ai,
       likes: sql<number>`coalesce(${likeTotals.total}, 0)::int`, scores: reviewScores.scores,
     })
     .from(gallery)
     .innerJoin(solutions, eq(solutions.id, gallery.id))
     .innerJoin(problems, eq(problems.id, solutions.problemId))
-    .leftJoin(users, eq(users.id, solutions.authorId))
     .leftJoin(likeTotals, eq(likeTotals.solutionId, solutions.id))
     .leftJoin(reviewScores, eq(reviewScores.solutionId, solutions.id))
     .orderBy(desc(solutions.createdAt));

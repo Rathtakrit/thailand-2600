@@ -1,17 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins, Prompt } from "next/font/google";
 import { Suspense } from "react";
 import Header from "@/components/Header";
 import "./globals.css";
 
 // Poppins is round and easy to read but has no Thai letters; Prompt is its Thai partner and fills them in.
-const latin = Poppins({ variable: "--font-latin", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-const thai = Prompt({ variable: "--font-thai", subsets: ["thai"], weight: ["400", "500", "600", "700"] });
+const latin = Poppins({ variable: "--font-latin", subsets: ["latin"], weight: ["400", "600", "700"] });
+const thai = Prompt({ variable: "--font-thai", subsets: ["thai"], weight: ["400", "600", "700"] });
 
 export const metadata: Metadata = {
   title: "Thailand 2600",
   description: "Name a problem in Thailand, pitch the solution you believe would solve it by B.E. 2600, and have it judged in the open.",
 };
+
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

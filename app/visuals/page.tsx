@@ -16,7 +16,15 @@ export default async function Visuals() {
         <p className="muted">{t.visLede}</p>
       </div>
       {items.length === 0 ? (
-        <div className="empty"><p className="muted">{t.visEmpty}</p></div>
+        <div className="empty gallery-empty">
+          <svg aria-hidden="true" width="64" height="64" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="5" y="9" width="38" height="30" rx="5" />
+            <circle cx="17" cy="19" r="3" />
+            <path d="m6 34 9-8 6 5 10-10 11 11" />
+          </svg>
+          <p className="muted">{t.visEmpty}</p>
+          <Link className="btn primary" href="/problems">{t.visPitch}</Link>
+        </div>
       ) : (
         <div className="gallery">
           {items.map((s) => (
@@ -27,12 +35,18 @@ export default async function Visuals() {
               ) : (
                 <ModelView preview src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} loading={t.modelLoading} />
               )}
-              <h2>{s.title}</h2>
-              <p className="small muted">{t.forProblem}: {s.problemTitle}</p>
-              <p className="small">
-                {s.authorName ?? t.someone} · <span className="num">{s.final ? `${s.final.total.toFixed(1)} ${t.outOf}` : t.notJudged}</span> · <span className="num">{s.likes}</span> {t.likesWord}
-                {s.modelId && s.imageId ? <> · <span className="pill">{t.visHas3d}</span></> : null}
-              </p>
+              <div className="shot-body">
+                <h2>{s.title}</h2>
+                <p className="small muted">{t.forProblem}: {s.problemTitle}</p>
+                <div className="shot-meta small">
+                  {s.final ? (
+                    <span className="score-ring num" style={{ backgroundImage: `conic-gradient(var(--primary) ${s.final.total / 60 * 100}%, var(--line) 0)` }}>
+                      <span>{s.final.total.toFixed(1)}<span className="sr-only"> {t.outOf}</span></span>
+                    </span>
+                  ) : <span className="muted">{t.notJudged}</span>}
+                  <span><span className="num">{s.likes}</span> {t.likesWord}</span>
+                </div>
+              </div>
             </Link>
           ))}
         </div>

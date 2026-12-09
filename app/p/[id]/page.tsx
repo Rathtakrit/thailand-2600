@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { addComment, askJudge, removeOwn, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
 import AutoRefresh from "@/components/AutoRefresh";
 import ModelView from "@/components/ModelView";
-import PitchForm from "@/components/PitchForm";
+import PitchForm, { PitchLink } from "@/components/PitchForm";
+import TopicIcon from "@/components/TopicIcon";
 import ScrollToHash from "@/components/ScrollToHash";
 import Radar from "@/components/Radar";
 import SubmitButton from "@/components/SubmitButton";
@@ -16,6 +17,21 @@ import { fmtDate, getContext } from "@/lib/session";
 
 const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
 
+function Icon({ path }: { path: string }) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
+}
+
+function Back({ t }: { t: Dict }) {
+  return <Link className="back" href="/problems"><Icon path="M15 6l-6 6 6 6" />{t.tabProblems}</Link>;
+}
+
+function solutionUrl(problemId: string, original: boolean, newest: boolean) {
+  const query = new URLSearchParams();
+  if (original) query.set("orig", "1");
+  if (newest) query.set("sort", "new");
+  return `/p/${problemId}${query.size ? `?${query}` : ""}`;
+}
+
 function Remove({ kind, rid, label: text }: { kind: string; rid: string; label: string }) {
   return (
     <form action={removeOwn} className="inline">
@@ -27,9 +43,9 @@ function Remove({ kind, rid, label: text }: { kind: string; rid: string; label: 
 }
 
 /** Translate button, or the show original / show translation toggle once a translation exists. */
-function TrControl({ kind, id, problemId, foreign, translated, showOrig, canAsk, t }: { kind: string; id: string; problemId: string; foreign: boolean; translated: boolean; showOrig: boolean; canAsk: boolean; t: Dict }) {
+function TrControl({ kind, id, problemId, foreign, translated, showOrig, newest, canAsk, t }: { kind: string; id: string; problemId: string; foreign: boolean; translated: boolean; showOrig: boolean; newest: boolean; canAsk: boolean; t: Dict }) {
   if (!foreign) return null;
-  if (translated) return showOrig ? <Link className="link small" href={`/p/${problemId}`}>{t.showTr}</Link> : <Link className="link small" href={`/p/${problemId}?orig=1`}>{t.showOrig}</Link>;
+  if (translated) return <Link className="link small" scroll={false} href={solutionUrl(problemId, !showOrig, newest)}>{showOrig ? t.showTr : t.showOrig}</Link>;
   if (!canAsk) return null;
   return (
     <form action={translate} className="inline">
@@ -53,49 +69,73 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
   if (!data) {
     return (
       <div className="wrap page">
-        <Link className="back" href="/problems">{t.back}</Link>
+        <Back t={t} />
         <p>{t.notFound}</p>
       </div>
     );
   }
   const { problem: p, seenByMe, translation } = data;
   const showOrig = sp.orig === "1";
+  const newest = sp.sort === "new";
   const ai = aiEnabled();
+  const signIn = `/signin?next=${encodeURIComponent(solutionUrl(p.id, showOrig, newest))}`;
   const pTr = showOrig ? undefined : translation;
 
   return (
-    <div className="wrap page">
-      <Link className="back" href="/problems">{t.back}</Link>
+    <div className="wrap page problem-page">
+      <Back t={t} />
       {sp.limit === "1" ? <p className="notice">{t.limitHit}</p> : null}
-      <div className="phead">
-        <span className="tag">{label(CATS, p.cat, lang)} · {label(REGIONS, p.region, lang)}{p.example ? ` · ${t.example}` : ""}</span>
-        <h1>{pTr?.title ?? p.title}</h1>
-        <p className="prose">{pTr?.body ?? p.body}</p>
-        <div className="muted small" style={{ marginTop: 10 }}>
-          {t.by} {p.authorName ?? t.someone} · {fmtDate(p.createdAt, lang)}{" "}
-          <TrControl kind="problem" id={p.id} problemId={p.id} foreign={isForeign(p.title + p.body, lang)} translated={!!translation} showOrig={showOrig} canAsk={ai && !!userId} t={t} />
-        </div>
-        <div className="acts">
+      <div className="problem-layout">
+        <article className="phead">
+          <div className={`problem-topic topic-${p.cat}`}>
+            <TopicIcon cat={p.cat} />
+            <span>{label(CATS, p.cat, lang)} · {label(REGIONS, p.region, lang)}</span>
+            {p.example && <span className="problem-example">{t.example}</span>}
+          </div>
+          <h1>{pTr?.title ?? p.title}</h1>
+          <p className="prose">{pTr?.body ?? p.body}</p>
+          <div className="muted small">
+            {t.by} {p.authorName ?? t.someone} · {fmtDate(p.createdAt, lang)}{" "}
+            <TrControl kind="problem" id={p.id} problemId={p.id} foreign={isForeign(p.title + p.body, lang)} translated={!!translation} showOrig={showOrig} newest={newest} canAsk={ai && !!userId} t={t} />
+          </div>
+        </article>
+        <aside className="problem-side">
+          <dl className="problem-stats">
+            <div><dt>{t.mSeen}</dt><dd className="num">{p.seen}</dd></div>
+            <div><dt>{t.mSol}</dt><dd className="num"><Suspense fallback="–"><SolutionCount data={solutions} /></Suspense></dd></div>
+          </dl>
           <form action={toggleVote}>
             <input type="hidden" name="problemId" value={p.id} />
-            <button className={`btn${seenByMe ? " on" : ""}`} type="submit" aria-pressed={seenByMe}>{seenByMe ? t.seen : t.seeToo} · <span className="num">{p.seen}</span></button>
+            <button className={`btn${seenByMe ? " on" : ""}`} type="submit" aria-pressed={seenByMe}><Icon path="M2 12C6 5 18 5 22 12C18 19 6 19 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />{t.seeToo}</button>
           </form>
+          <PitchButton signIn={userId ? undefined : signIn} t={t} />
+          {!userId && <p className="muted small">{t.pitchSignIn}</p>}
           {userId && p.authorId === userId ? <Remove kind="problem" rid={p.id} label={t.remove} /> : null}
-        </div>
+        </aside>
       </div>
 
       <Suspense fallback={<LoadingState section="solutions" lang={lang} />}>
-        <Solutions problemId={p.id} context={context} ai={ai} showOrig={showOrig} data={solutions} />
+        <Solutions problemId={p.id} context={context} ai={ai} showOrig={showOrig} newest={newest} signIn={signIn} data={solutions} />
       </Suspense>
     </div>
   );
 }
 
-async function Solutions({ problemId, context, ai, showOrig, data }: {
+async function SolutionCount({ data }: { data: ReturnType<typeof getProblemSolutions> }) {
+  return (await data).sols.length;
+}
+
+function PitchButton({ signIn, t }: { signIn?: string; t: Dict }) {
+  return signIn ? <Link className="btn primary" href={signIn}>{t.pitchBtn}</Link> : <PitchLink>{t.pitchBtn}</PitchLink>;
+}
+
+async function Solutions({ problemId, context, ai, showOrig, newest, signIn, data }: {
   problemId: string;
   context: Awaited<ReturnType<typeof getContext>>;
   ai: boolean;
   showOrig: boolean;
+  newest: boolean;
+  signIn: string;
   data: ReturnType<typeof getProblemSolutions>;
 }) {
   const { lang, t, userId } = context;
@@ -105,84 +145,149 @@ async function Solutions({ problemId, context, ai, showOrig, data }: {
   const ranked = sols
     .map((s) => ({ s, status: s.status, final: finalScore(s.ai?.scores, reviewsBy.get(s.id) ?? []) }))
     .sort((a, b) => (b.final?.total ?? -1) - (a.final?.total ?? -1) || b.s.likes - a.s.likes);
+  const ordered = ranked.map((entry, index) => ({ ...entry, rank: index + 1 }));
+  if (newest) ordered.sort((a, b) => b.s.createdAt.getTime() - a.s.createdAt.getTime());
   const anyPending = ranked.some((r) => r.status === "pending");
 
   return (
     <>
       {anyPending ? <AutoRefresh /> : null}
       <ScrollToHash key={problemId} />
-      <h2 className="sec">{t.solsT} · <span className="num">{sols.length}</span></h2>
-      {sols.length === 0 ? <p className="muted">{t.noSols}</p> : null}
-      {ranked.map(({ s, status, final }) => {
-        const cs = comments.filter((c) => c.solutionId === s.id);
-        const isLiked = liked.has(s.id);
-        const sTr = pick("solution", s.id);
-        const mine = myReviews.get(s.id);
-        const isAuthor = !!userId && s.authorId === userId;
-        const statusText = status === "pending" ? t.judging : status === "failed" ? t.judgeFailed : status === "refused" ? t.judgeRefused : ai ? t.notJudged : t.judgeOff;
-        const basis = !final ? "" : final.hasAi ? (final.people ? `${t.aiPlus} ${final.people}` : t.aiOnly) : `${t.peopleOnly} ${final.people}`;
-        return (
-          <article className="sol" key={s.id} id={`s-${s.id}`}>
-            <div className="solside">
-              <Radar final={final?.by ?? null} ai={s.ai?.scores ?? null} lang={lang} />
-              {final ? (
-                <>
-                  <div className="total">{final.total.toFixed(1)} <small>{t.outOf}</small></div>
-                  <div className="muted small">{basis}</div>
-                </>
-              ) : null}
-              {status !== "done" ? <div className={`muted small${status === "pending" ? " pulse" : ""}`}>{statusText}</div> : null}
-              {isAuthor && ai && (status === "none" || status === "failed") ? (
-                <form action={askJudge}>
-                  <input type="hidden" name="solutionId" value={s.id} />
-                  <SubmitButton className="btn">{t.askAi}</SubmitButton>
-                </form>
-              ) : null}
-            </div>
+      <section className="problem-solutions" aria-labelledby="solutions-title">
+        <div className="solutions-heading">
+          <h2 id="solutions-title">{t.solsT} <span className="num muted">{sols.length}</span></h2>
+          {sols.length > 1 && <div className="solution-sort" role="group" aria-label={t.sortLabel}>
+            {[false, true].map((isNew) => <Link key={String(isNew)} className="btn" scroll={false} aria-current={newest === isNew ? "true" : undefined} href={solutionUrl(problemId, showOrig, isNew)}>{isNew ? t.solsNew : t.solsTop}</Link>)}
+          </div>}
+        </div>
+        {sols.length === 0 && <div className="solutions-empty">
+          <svg width="96" height="72" viewBox="0 0 120 90" aria-hidden="true">
+            <circle cx="60" cy="38" r="26" fill="var(--glow)" />
+            <path d="M50 64H70V72H50Z" fill="var(--edge)" />
+            <path d="M52 77H68" stroke="var(--edge)" strokeWidth="4" strokeLinecap="round" />
+            <path d="M60 4V1 M30 14L26 10 M90 14L94 10 M20 38H14 M100 38H106" stroke="var(--primary)" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+          <h3>{t.noSols}</h3>
+          <p className="muted">{t.firstPitch}</p>
+          <PitchButton signIn={userId ? undefined : signIn} t={t} />
+        </div>}
+        {ordered.map(({ s, status, final, rank }) => {
+          const cs = comments.filter((c) => c.solutionId === s.id);
+          const isLiked = liked.has(s.id);
+          const sTr = pick("solution", s.id);
+          const mine = myReviews.get(s.id);
+          const isAuthor = !!userId && s.authorId === userId;
+          const statusText = status === "pending" ? t.judging : status === "failed" ? t.judgeFailed : status === "refused" ? t.judgeRefused : ai ? t.notJudged : t.judgeOff;
+          const basis = !final ? "" : final.hasAi ? (final.people ? `${t.aiPlus} ${final.people}` : t.aiOnly) : `${t.peopleOnly} ${final.people}`;
+          return (
+            <article className="sol" key={s.id} id={`s-${s.id}`}>
+              <div className="solintro">
+                <div className="solside">
+                  {final && <Radar final={final.by} ai={s.ai?.scores ?? null} lang={lang} />}
+                  {final ? (
+                    <>
+                      <div className="total">{final.total.toFixed(1)} <small>{t.outOf}</small></div>
+                      <div className="muted small">{basis}</div>
+                    </>
+                  ) : null}
+                  {status !== "done" ? <div className={`muted small${status === "pending" ? " pulse" : ""}`}>{statusText}</div> : null}
+                  {isAuthor && ai && (status === "none" || status === "failed") ? (
+                    <form action={askJudge}>
+                      <input type="hidden" name="solutionId" value={s.id} />
+                      <SubmitButton className="btn">{t.askAi}</SubmitButton>
+                    </form>
+                  ) : null}
+                </div>
 
-            <div className="solmain">
-              <div>
-                <h3>{sTr?.title ?? s.title}</h3>
-                <div className="muted small">
-                  {t.by} {s.authorName ?? t.someone} · {fmtDate(s.createdAt, lang)}{" "}
-                  <TrControl kind="solution" id={s.id} problemId={problemId} foreign={isForeign(s.title + s.body, lang)} translated={tr.has(`solution:${s.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />
+                <div className="solmain">
+                  <div>
+                    <p className="solrank num">#{rank}</p>
+                    <h3>{sTr?.title ?? s.title}</h3>
+                    <div className="muted small">
+                      {s.authorName ?? t.someone} · {fmtDate(s.createdAt, lang)}{" "}
+                      <TrControl kind="solution" id={s.id} problemId={problemId} foreign={isForeign(s.title + s.body, lang)} translated={tr.has(`solution:${s.id}`)} showOrig={showOrig} newest={newest} canAsk={canAsk} t={t} />
+                    </div>
+                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {s.imageId ? <img className="vis" src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" /> : null}
+                  {s.modelId ? <ModelView src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
+                  <p className="prose">{sTr?.body ?? s.body}</p>
                 </div>
               </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {s.imageId ? <img className="vis" src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" /> : null}
-              {s.modelId ? <ModelView src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
-              <p className="prose">{sTr?.body ?? s.body}</p>
 
-              {s.ai ? (
-                <dl className="verdict">
-                  {s.ai.objection ? <div><dt>{t.objection}</dt><dd>{sTr?.objection ?? s.ai.objection}</dd></div> : null}
-                  {s.ai.improve ? <div><dt>{t.improve}</dt><dd>{sTr?.improve ?? s.ai.improve}</dd></div> : null}
-                  {s.ai.vision ? <div><dt>{t.vision}</dt><dd className="vision">{sTr?.vision ?? s.ai.vision}</dd></div> : null}
-                </dl>
-              ) : null}
-
-              {final ? (
-                <div className="crows">
+              {final && <div className="crows">
+                {CRITERIA.map((c) => <div className="crow" key={c.k}>
+                  <span className="muted">{c[lang]}</span>
+                  <strong className="num">{final.by[c.k].toFixed(1)}</strong>
+                  <span className="bar" aria-hidden="true"><i style={{ width: `${final.by[c.k] * 10}%` }} /></span>
+                </div>)}
+              </div>}
+              {s.ai && <details className="score-notes">
+                <summary>{t.whyScores}</summary>
+                <ul>
                   {CRITERIA.map((c) => {
                     const note = sTr?.[`n_${c.k}`] ?? s.ai?.notes[c.k];
-                    return (
-                      <div className="crow" key={c.k}>
-                        <span>{lang === "th" ? c.th : c.en}</span>
-                        <span className="bar"><i style={{ width: `${final.by[c.k] * 10}%` }} /></span>
-                        <span className="v num">{final.by[c.k].toFixed(1)}</span>
-                        {s.ai ? <span className="note">{t.ai} {s.ai.scores[c.k]}{note ? ` · ${note}` : ""}</span> : null}
-                      </div>
-                    );
+                    return <li key={c.k}><strong>{c[lang]}</strong> · {t.ai} {s.ai?.scores[c.k]}{note ? ` · ${note}` : ""}</li>;
                   })}
-                </div>
-              ) : null}
+                </ul>
+              </details>}
 
-              <div className="acts" style={{ marginTop: 0 }}>
+              {s.ai && <dl className="verdict">
+                {(["objection", "improve", "vision"] as const).map((key) => s.ai?.[key] && (
+                  <div className={`verdict-${key}`} key={key}><dt>{t[key]}</dt><dd>{sTr?.[key] ?? s.ai[key]}</dd></div>
+                ))}
+              </dl>}
+
+              <div className="solution-actions">
                 <form action={toggleLike}>
                   <input type="hidden" name="solutionId" value={s.id} />
-                  <button className={`btn${isLiked ? " on" : ""}`} type="submit" aria-pressed={isLiked}>{isLiked ? t.liked : t.like} · <span className="num">{s.likes}</span></button>
+                  <button className={`btn like-btn${isLiked ? " on" : ""}`} type="submit" aria-pressed={isLiked}>
+                    <Icon path="M12 20C5 15 3 12 3 9a4.5 4.5 0 0 1 9-2.5A4.5 4.5 0 0 1 21 9c0 3-2 6-9 11Z" />
+                    <span className="sr-only">{t.like}</span><span className="num">{s.likes}</span>
+                  </button>
                 </form>
-                {isAuthor ? <Remove kind="solution" rid={s.id} label={t.remove} /> : null}
+                <details className="comments">
+                  <summary className="btn"><Icon path="M4 5h16v10H9l-4 4v-4H4Z" />{t.comments} · <span className="num">{cs.length}</span></summary>
+                  <div className="cmts">
+                    {cs.map((c) => (
+                      <div className="cmt" key={c.id}>
+                        <div className="small muted">
+                          {c.authorName ?? t.someone} · {fmtDate(c.createdAt, lang)}{" "}
+                          <TrControl kind="comment" id={c.id} problemId={problemId} foreign={isForeign(c.body, lang)} translated={tr.has(`comment:${c.id}`)} showOrig={showOrig} newest={newest} canAsk={canAsk} t={t} />{" "}
+                          {userId && c.authorId === userId ? <Remove kind="comment" rid={c.id} label={t.remove} /> : null}
+                        </div>
+                        <p>{pick("comment", c.id)?.body ?? c.body}</p>
+                      </div>
+                    ))}
+                    {userId ? (
+                      <form className="cform" action={addComment}>
+                        <input type="hidden" name="solutionId" value={s.id} />
+                        <input type="text" name="body" maxLength={600} required aria-label={t.cPh} placeholder={t.cPh} />
+                        <SubmitButton className="btn">{t.cSend}</SubmitButton>
+                      </form>
+                    ) : <Link className="link small" href={signIn}>{t.commentSignIn}</Link>}
+                  </div>
+                </details>
+                {userId ? (
+                  <details className="review">
+                    <summary className="btn"><Icon path="M4 18v-4 M9 18V9 M14 18v-6 M19 18V6" />{mine ? t.adjusted : t.adjust}</summary>
+                    <form className="form" action={saveReview} key={JSON.stringify(mine ?? s.ai?.scores ?? null)}>
+                      <input type="hidden" name="solutionId" value={s.id} />
+                      <p className="muted small">{t.drHint}</p>
+                      <div className="scoregrid">
+                        {CRITERIA.map((c) => (
+                          <label key={c.k}>
+                            <span>{lang === "th" ? c.th : c.en}</span>
+                            <select name={c.k} defaultValue={String(mine?.[c.k] ?? s.ai?.scores[c.k] ?? 5)}>
+                              {Array.from({ length: 11 }, (_, n) => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                      <div><SubmitButton className="btn primary">{t.saveScores}</SubmitButton></div>
+                    </form>
+                  </details>
+                ) : null}
                 {userId && !isAuthor && (s.imageId || s.modelId) ? (
                   reported.has(s.id) ? (
                     <span className="muted small">{t.reported}</span>
@@ -193,62 +298,19 @@ async function Solutions({ problemId, context, ai, showOrig, data }: {
                     </form>
                   )
                 ) : null}
+                {isAuthor ? <Remove kind="solution" rid={s.id} label={t.remove} /> : null}
               </div>
-
-              {userId ? (
-                <details className="review">
-                  <summary>{mine ? t.adjusted : t.adjust}</summary>
-                  <form className="form" action={saveReview} key={JSON.stringify(mine ?? s.ai?.scores ?? null)}>
-                    <input type="hidden" name="solutionId" value={s.id} />
-                    <p className="muted small">{t.drHint}</p>
-                    <div className="scoregrid">
-                      {CRITERIA.map((c) => (
-                        <label key={c.k}>
-                          <span>{lang === "th" ? c.th : c.en}</span>
-                          <select name={c.k} defaultValue={String(mine?.[c.k] ?? s.ai?.scores[c.k] ?? 5)}>
-                            {Array.from({ length: 11 }, (_, n) => <option key={n} value={n}>{n}</option>)}
-                          </select>
-                        </label>
-                      ))}
-                    </div>
-                    <div><SubmitButton className="btn primary">{t.saveScores}</SubmitButton></div>
-                  </form>
-                </details>
-              ) : null}
-
-              <div className="cmts">
-                <h4>{t.comments} · <span className="num">{cs.length}</span></h4>
-                {cs.map((c) => (
-                  <div className="cmt" key={c.id}>
-                    <div className="small muted">
-                      {c.authorName ?? t.someone} · {fmtDate(c.createdAt, lang)}{" "}
-                      <TrControl kind="comment" id={c.id} problemId={problemId} foreign={isForeign(c.body, lang)} translated={tr.has(`comment:${c.id}`)} showOrig={showOrig} canAsk={canAsk} t={t} />{" "}
-                      {userId && c.authorId === userId ? <Remove kind="comment" rid={c.id} label={t.remove} /> : null}
-                    </div>
-                    <p>{pick("comment", c.id)?.body ?? c.body}</p>
-                  </div>
-                ))}
-                {userId ? (
-                  <form className="cform" action={addComment}>
-                    <input type="hidden" name="solutionId" value={s.id} />
-                    <input type="text" name="body" maxLength={600} required aria-label={t.cPh} placeholder={t.cPh} />
-                    <SubmitButton className="btn">{t.cSend}</SubmitButton>
-                  </form>
-                ) : null}
-              </div>
-            </div>
-          </article>
-        );
-      })}
+            </article>
+          );
+        })}
+      </section>
 
       {userId ? (
-        <details className="pitch" open={sols.length === 0}>
+        <details id="pitch" className="pitch" open={sols.length === 0}>
           <summary>{t.pitchBtn}</summary>
           <PitchForm problemId={problemId} t={t} />
         </details>
-      ) : (
-        <p className="notice" style={{ marginTop: 28 }}>{t.needSignIn} <Link href={`/signin?next=${encodeURIComponent(`/p/${problemId}`)}`}>{t.signIn}</Link></p>
-      )}
+      ) : null}
     </>
   );
 }
