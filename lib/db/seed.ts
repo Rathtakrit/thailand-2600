@@ -34,10 +34,41 @@ export const EXAMPLE_PROBLEMS = [
     title: "Parts of Bangkok flood after one hour of heavy rain",
     body: "Bangkok sits low on a river delta, the ground is sinking, and many canals that once drained the city have been filled in or built over. A single evening storm can put main roads under water, strand commuters for hours and flood ground-floor homes and shops in the same neighbourhoods every year.\n\nPumps and tunnels help the centre. The outer districts and the people living along canals wait longest for the water to go down.",
   },
+  {
+    id: "pexample5",
+    example: true,
+    cat: "city",
+    region: "bkk",
+    title: "Bangkok buses crawl in the same traffic as cars, and the wait is hot",
+    body: "A bus ride across Bangkok can take longer than walking part of the way, because buses sit in the same jams as private cars. Many stops are a pole and a sign with no shade, so people wait in the sun or the rain without knowing when the bus will come.\n\nPeople who can afford it drive or take a motorbike taxi, which makes the traffic worse for everyone still on the bus.",
+  },
+  {
+    id: "pexample6",
+    example: true,
+    cat: "env",
+    region: "south",
+    title: "The sea is eating the beaches of southern fishing villages",
+    body: "Along parts of the southern coast, the shoreline moves inland a little every monsoon. Fishing families lose the beach where they pull up their boats, then the coconut trees, then sometimes the house. A concrete sea wall protects one stretch and pushes the damage to the next village along.\n\nMangrove forests that once broke the waves were cleared for shrimp ponds and resorts decades ago.",
+  },
+  {
+    id: "pexample7",
+    example: true,
+    cat: "farm",
+    region: "isan",
+    title: "นาในอีสานขาดน้ำทุกหน้าแล้ง",
+    body: "ชาวนาในอีสานจำนวนมากทำนาได้ปีละครั้งเพราะพึ่งน้ำฝนอย่างเดียว พอฝนทิ้งช่วงข้าวก็เสียหาย หน้าแล้งไม่มีน้ำปลูกอะไรต่อ คนหนุ่มสาวจึงต้องไปหางานทำในเมือง\n\nระบบชลประทานยังไปไม่ถึงหลายพื้นที่ และการขุดบ่อเองมีค่าใช้จ่ายสูงเกินกว่าที่ครอบครัวเล็ก ๆ จะจ่ายไหว",
+  },
 ];
 
 /** The account the example problems and answers are posted under. */
 export const EXAMPLE_USER = { id: "uexample", provider: "example", providerAccountId: "example", name: "Example" };
+
+/** 3D models for three example answers. The bytes are lib/db/samples/<name>.glb; ids are 32 hex characters like real uploads. */
+export const EXAMPLE_FILES = [
+  { id: "7e7eb631681c9837efdccc73790eecbd", name: "busstop" },
+  { id: "ae91b5efe08b583ce3c22638664ca3a4", name: "shore" },
+  { id: "5565bdb8d40983ec2b2e6856491797bd", name: "farm" },
+];
 
 /** Sample verdicts written to the judge's rubric in lib/ai.ts; not produced by the site's AI judge. */
 const verdict = (scores: Scores, notes: Verdict["notes"], objection: string, improve: string, vision: string): Verdict =>
@@ -203,6 +234,69 @@ export const EXAMPLE_SOLUTIONS = [
       "Those who flood worst rarely own buildings big enough to earn a discount that matters.",
       "Pair the discount with grants for small homes in the districts that flood most.",
       "A shophouse in Bang Kapi drains its roof into two green tanks that water the street trees in the dry season.",
+    ),
+  },
+  {
+    id: "sexample9",
+    problemId: "pexample5",
+    modelId: EXAMPLE_FILES[0].id,
+    title: "Red bus lanes and solar-roofed stops on every main road",
+    body: "What you would do\nPaint a red lane for buses on every main road and keep it clear with cameras at fixed points. Rebuild stops with a solar roof that shades the bench and powers a screen showing when the next bus arrives.\n\nWho pays\nThe city, from fines collected by the lane cameras and from advertising on the stop screens.\n\nWhy it would work\nA bus that is not stuck in traffic beats a car at rush hour, and a shaded stop with a clock makes the wait bearable.",
+    verdict: verdict(
+      { impact: 7, feasible: 6, equity: 7, sustain: 6, evidence: 5, hope: 6 },
+      {
+        impact: "Faster buses help the many commuters who cannot afford a car.",
+        feasible: "Paint, cameras and shelters are cheap; keeping the lanes clear is the real test.",
+        equity: "Bus riders are mostly lower-income workers, so they gain first.",
+        sustain: "Solar shelters cost little to run, and fewer cars mean fewer fumes.",
+        evidence: "Bangkok has tried bus lanes before; the pitch does not say what makes this time different.",
+        hope: "A city where the bus is the quick choice is easy to picture.",
+      },
+      "Drivers have ignored Bangkok bus lanes before, and enforcement tends to fade after a few months.",
+      "Explain who enforces the lanes after the first year and where the fines go.",
+      "At 8 a.m. in 2600 a green electric bus glides past a jam on Rama IV while riders wait in the shade, watching the screen count down two minutes.",
+    ),
+  },
+  {
+    id: "sexample10",
+    problemId: "pexample6",
+    modelId: EXAMPLE_FILES[1].id,
+    title: "Bamboo fences now, a mangrove belt for good",
+    body: "Drive rows of bamboo poles into the shallow water to slow the waves and trap sand. Behind them, villagers plant mangroves and are paid to look after them until the trees can hold the shore on their own. Fishing boats keep a channel through the fence.",
+    verdict: verdict(
+      { impact: 6, feasible: 7, equity: 7, sustain: 8, evidence: 6, hope: 6 },
+      {
+        impact: "Saves beaches and homes for coastal villages, though each project covers a short stretch.",
+        feasible: "Bamboo and saplings are cheap and villagers can do the work.",
+        equity: "Pays fishing families directly, the people losing the most.",
+        sustain: "Mangroves grow stronger every year and store carbon.",
+        evidence: "Bamboo fences and replanting have already slowed erosion on parts of Thailand's coast.",
+        hope: "A living coastline is a hopeful picture, if a modest one.",
+      },
+      "Bamboo rots within a few years, and mangroves will not take root where the coast faces strong waves.",
+      "Say which stretches of coast suit mangroves and what protects the others.",
+      "In 2600 a long-tail boat slips through a gap in the old bamboo line, past a green belt of mangroves full of crabs.",
+    ),
+  },
+  {
+    id: "sexample11",
+    problemId: "pexample7",
+    modelId: EXAMPLE_FILES[2].id,
+    title: "ขุดสระน้ำในทุกแปลง แบ่งที่ดินแบบ 30-30-30-10",
+    body: "แบ่งที่ดินแต่ละแปลงเป็นสระน้ำ 30% นาข้าว 30% ไม้ผลและผักบนโคก 30% และบ้านกับทางเดิน 10% รัฐให้เงินกู้ดอกเบี้ยต่ำสำหรับค่าขุดสระและปั๊มน้ำพลังงานแสงอาทิตย์ แล้วให้กลุ่มเกษตรกรในหมู่บ้านช่วยกันขุดและดูแล",
+    verdict: verdict(
+      { impact: 7, feasible: 7, equity: 6, sustain: 7, evidence: 7, hope: 5 },
+      {
+        impact: "เก็บน้ำฝนไว้ใช้ทั้งปี ทำให้ปลูกพืชได้มากกว่าหนึ่งฤดู",
+        feasible: "ใช้เครื่องมือและความรู้ที่มีอยู่แล้ว เริ่มได้ทันที",
+        equity: "ช่วยเกษตรกรรายย่อย แต่คนที่มีที่ดินน้อยมากอาจแบ่งที่ไม่ได้",
+        sustain: "สระและต้นไม้ช่วยให้ดินชุ่มชื้นขึ้นทุกปี ปั๊มโซลาร์แทบไม่มีค่าไฟ",
+        evidence: "หลายพื้นที่ในไทยแบ่งที่ดินแบบนี้แล้ว และมีตัวอย่างให้ไปดูได้",
+        hope: "เป็นแนวทางที่คนคุ้นเคย จึงไม่ได้เปิดจินตนาการมากนัก",
+      },
+      "ครอบครัวที่มีที่ดินไม่กี่ไร่ ถ้าเสียที่ 30% ให้สระ อาจเหลือที่ทำนาไม่พอกิน",
+      "บอกขนาดที่ดินขั้นต่ำที่วิธีนี้คุ้ม และทางเลือกสำหรับคนที่มีที่ดินน้อย",
+      "หน้าแล้งปี 2600 สระหลังบ้านยังมีน้ำเต็ม ลุงเปิดปั๊มโซลาร์รดผักไว้ขายตลาดเช้า",
     ),
   },
 ];

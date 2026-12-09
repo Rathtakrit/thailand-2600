@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
 import { count } from "drizzle-orm";
@@ -7,7 +8,8 @@ import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { drizzle as drizzlePglite, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "./schema";
-import { EXAMPLE_PROBLEMS, EXAMPLE_SOLUTIONS, EXAMPLE_USER } from "./seed";
+import { getStorage } from "../storage";
+import { EXAMPLE_FILES, EXAMPLE_PROBLEMS, EXAMPLE_SOLUTIONS, EXAMPLE_USER } from "./seed";
 
 export type DB = PgliteDatabase<typeof schema>;
 
@@ -33,6 +35,11 @@ async function open(): Promise<DB> {
   if (n === 0) {
     await db.insert(schema.users).values(EXAMPLE_USER);
     await db.insert(schema.problems).values(EXAMPLE_PROBLEMS.map((p) => ({ ...p, authorId: EXAMPLE_USER.id })));
+    for (const f of EXAMPLE_FILES) {
+      const bytes = await readFile(path.join(process.cwd(), "lib", "db", "samples", `${f.name}.glb`));
+      await getStorage().put(f.id, bytes);
+      await db.insert(schema.files).values({ id: f.id, ownerId: EXAMPLE_USER.id, kind: "model", contentType: "model/gltf-binary", size: bytes.byteLength });
+    }
     await db.insert(schema.solutions).values(EXAMPLE_SOLUTIONS.map(({ verdict, ...s }) => ({ ...s, authorId: EXAMPLE_USER.id, aiStatus: "done", ai: verdict })));
   }
   return db;
