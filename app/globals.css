@@ -347,6 +347,7 @@ select, input[type="text"], textarea { background: var(--surface); border: 1px s
 .top-pitches-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
 .top-pitches-head a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--accent-ink); font-weight: 600; }
 .pitch-strip, .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+@media (min-width: 900px) { .pitch-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .top-pitch { display: grid; align-content: start; gap: 10px; border: 2px solid var(--line); border-radius: 22px; background: var(--surface); padding: 20px; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .top-pitch-meta, .top-pitch p { display: flex; align-items: center; gap: 8px; }
 .top-pitch p { align-items: flex-start; }
