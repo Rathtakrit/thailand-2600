@@ -56,6 +56,8 @@ decide; the AI plans, explains, builds and checks. Claude Code is the main tool.
   `**Test link:** https://<branch>-thailand-2600.rathtakrit.workers.dev`. Before calling a PR ready, check that
   the "Workers Builds" check passed and the page works at that link.
 - Previews and the live site share one database and one upload store, so everything in them is test data.
+- A PR that adds a migration in `drizzle/` breaks that shared database for every preview and the live site until
+  `npm run db:migrate` runs against it. Say so at the top of the PR, and run it only with our OK.
 
 ## Never
 - Commit secrets: keys, tokens, passwords or `.env` files. This repo is public: every file and commit can be read

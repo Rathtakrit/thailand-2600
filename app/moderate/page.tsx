@@ -2,11 +2,11 @@ import Link from "next/link";
 import { moderateVisual } from "@/app/actions";
 import ModelView from "@/components/ModelView";
 import { isModerator } from "@/lib/moderation";
-import { listReported } from "@/lib/queries";
-import { getContext } from "@/lib/session";
+import { listFeedback, listReported } from "@/lib/queries";
+import { fmtDate, getContext } from "@/lib/session";
 
 export default async function Moderate() {
-  const { t, userId } = await getContext();
+  const { lang, t, userId } = await getContext();
   if (!isModerator(userId)) {
     return (
       <div className="wrap page">
@@ -18,7 +18,7 @@ export default async function Moderate() {
       </div>
     );
   }
-  const items = await listReported();
+  const [items, messages] = await Promise.all([listReported(), listFeedback()]);
   const Act = ({ id, what, text, primary }: { id: string; what: string; text: string; primary?: boolean }) => (
     <form action={moderateVisual}>
       <input type="hidden" name="solutionId" value={id} />
@@ -49,6 +49,18 @@ export default async function Moderate() {
           </div>
         </article>
       ))}
+      <section aria-labelledby="mod-feedback" style={{ display: "grid", gap: 12, marginTop: 32 }}>
+        <h2 id="mod-feedback">{t.modFeedback}</h2>
+        {messages.length === 0 && <div className="empty"><p className="muted">{t.modFeedbackEmpty}</p></div>}
+        {messages.map(({ id, body, authorName, createdAt }) => (
+          <article className="sol" key={id}>
+            <p className="muted small" style={{ overflowWrap: "anywhere" }}>
+              {authorName ?? t.someone} · <time dateTime={createdAt.toISOString()}>{fmtDate(createdAt, lang)}</time>
+            </p>
+            <p className="prose">{body}</p>
+          </article>
+        ))}
+      </section>
     </div>
   );
 }

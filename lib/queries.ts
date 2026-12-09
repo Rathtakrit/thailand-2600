@@ -195,3 +195,13 @@ export async function listReported() {
     .orderBy(desc(n))
     .limit(100);
 }
+
+export async function listFeedback() {
+  const { feedback } = schema;
+  return (await getDb())
+    .select({ id: feedback.id, body: feedback.body, authorName: users.name, createdAt: feedback.createdAt })
+    .from(feedback)
+    .leftJoin(users, eq(users.id, feedback.authorId))
+    .orderBy(desc(feedback.createdAt))
+    .limit(50);
+}
