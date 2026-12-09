@@ -31,8 +31,8 @@ async function open(): Promise<DB> {
   await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
   const [{ n }] = await db.select({ n: count() }).from(schema.problems);
   if (n === 0) {
-    await db.insert(schema.problems).values(EXAMPLE_PROBLEMS);
     await db.insert(schema.users).values(EXAMPLE_USER);
+    await db.insert(schema.problems).values(EXAMPLE_PROBLEMS.map((p) => ({ ...p, authorId: EXAMPLE_USER.id })));
     await db.insert(schema.solutions).values(EXAMPLE_SOLUTIONS.map(({ verdict, ...s }) => ({ ...s, authorId: EXAMPLE_USER.id, aiStatus: "done", ai: verdict })));
   }
   return db;

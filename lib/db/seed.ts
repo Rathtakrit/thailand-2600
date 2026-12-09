@@ -36,7 +36,7 @@ export const EXAMPLE_PROBLEMS = [
   },
 ];
 
-/** The account the example answers are posted under. */
+/** The account the example problems and answers are posted under. */
 export const EXAMPLE_USER = { id: "uexample", provider: "example", providerAccountId: "example", name: "Example" };
 
 /** Sample verdicts written to the judge's rubric in lib/ai.ts; not produced by the site's AI judge. */
