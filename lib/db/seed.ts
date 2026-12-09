@@ -63,11 +63,14 @@ export const EXAMPLE_PROBLEMS = [
 /** The account the example problems and answers are posted under. */
 export const EXAMPLE_USER = { id: "uexample", provider: "example", providerAccountId: "example", name: "Example" };
 
-/** 3D models for three example answers. The bytes are lib/db/samples/<name>.glb; ids are 32 hex characters like real uploads. */
+/**
+ * 3D models for three example answers. They ship with the site as public/samples/<name>.glb, and
+ * /files/<id> redirects there, so they need no upload storage. Ids are 32 hex characters like real uploads.
+ */
 export const EXAMPLE_FILES = [
-  { id: "7e7eb631681c9837efdccc73790eecbd", name: "busstop" },
-  { id: "ae91b5efe08b583ce3c22638664ca3a4", name: "shore" },
-  { id: "5565bdb8d40983ec2b2e6856491797bd", name: "farm" },
+  { id: "7e7eb631681c9837efdccc73790eecbd", name: "busstop", size: 70608 },
+  { id: "ae91b5efe08b583ce3c22638664ca3a4", name: "shore", size: 126556 },
+  { id: "5565bdb8d40983ec2b2e6856491797bd", name: "farm", size: 57836 },
 ];
 
 /** Sample verdicts written to the judge's rubric in lib/ai.ts; not produced by the site's AI judge. */
