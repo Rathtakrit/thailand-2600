@@ -73,17 +73,12 @@ function HomeSkeleton({ status }: { status: ReactNode }) {
 function AboutSkeleton({ status }: { status: ReactNode }) {
   return (
     <div className="pav">
+      <div className="garden-loading">
+        <div className="loading-shape" aria-hidden="true" />
+        {status}
+      </div>
       <div className="wrap page about loading-about">
         <header className="abouthead">
-          <div className="sala loading-pavilion">
-            <div className="loading-shape" aria-hidden="true" />
-            <div className="sala-pills" aria-hidden="true">
-              {CRITERIA.map(({ k, en, th }) => (
-                <span className="loading-shape" key={k}><LoadingCopy en={en} th={th} /></span>
-              ))}
-            </div>
-            {status}
-          </div>
           <span className="loading-shape loading-tag" aria-hidden="true" />
           <div className="loading-lines loading-about-title" aria-hidden="true">
             <span className="loading-shape loading-title" /><span className="loading-shape loading-title" />

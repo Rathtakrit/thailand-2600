@@ -393,9 +393,6 @@ select, input[type="text"], textarea { background: var(--surface); border: 1px s
 .loading-map .chip { height: auto; color: transparent; }
 .loading-hero .btn.loading-shape, .loading-form .btn.loading-shape { display: inline-block; height: auto; background: var(--line); border-color: var(--line); color: transparent; cursor: auto; }
 .loading-form .primary.loading-shape { background: color-mix(in srgb, var(--line), var(--primary) 32%); }
-.loading-pavilion > .loading-shape { height: auto; aspect-ratio: 420 / 328; border-radius: inherit; background: color-mix(in srgb, var(--line), var(--mint) 30%); }
-.loading-pavilion .sala-pills .loading-shape { height: 44px; padding: 4px 13px; border-radius: 999px; font-size: 0.875rem; }
-.loading-pavilion .loading-label { margin-top: 10px; }
 .loading-about-title { --h: clamp(1.9rem, 5vw, 3.25rem); gap: calc(var(--h) * 0.3); }
 .loading-about-title .loading-title { width: min(85%, 640px); height: var(--h); }
 .loading-about-title .loading-title:last-child { width: min(70%, 520px); }
@@ -779,87 +776,141 @@ textarea { min-height: 150px; resize: vertical; }
 .abouthead .eyebrow { font-weight: 600; text-transform: uppercase; }
 .aboutlede { max-width: 560px; font-size: clamp(1rem, 2vw, 1.19rem); color: var(--muted); }
 
-.sala { width: min(100%, clamp(300px, 55vw, 420px)); container-type: inline-size; margin: 0; border-radius: 24px; }
-.sala-stage { --sala-unit: calc(100cqw / 420); aspect-ratio: 420 / 328; position: relative; perspective: 1300px; perspective-origin: 50% 59%; touch-action: pan-y; user-select: none; cursor: grab; }
-.sala-stage:active { cursor: grabbing; }
-.sala-stage::before { content: ""; position: absolute; inset: 78% 6% 1%; background: radial-gradient(ellipse, color-mix(in srgb, var(--mint-ink) 23%, transparent), transparent 70%); }
-.sala-view, .sala-turn, .sala-ring, .sala-roof, .sala-post { position: absolute; transform-style: preserve-3d; }
-.sala-view { left: 50%; top: 59%; transform: rotateX(-13deg); }
-.sala-turn { transform: rotateY(var(--turn, -20deg)); }
-@media (prefers-reduced-motion: no-preference) {
-  .sala-turn[data-aiming] { transition: transform 500ms ease-out; }
+/* Garden walk */
+.garden-walk, .garden-loading {
+  --garden-height: max(360px, calc(100svh - var(--tab-bar-height, 0px)));
 }
-.sala-deck, .sala-edge, .sala-face, .sala-tip, .sala-finial, .sala-post > * { position: absolute; }
-.sala-plinth { --top: var(--pv-base2); --side: var(--pv-base); --thick: 15; top: calc(68 * var(--sala-unit)); }
-.sala-floor { --top: var(--pv-base); --side: var(--pv-base2); --thick: 15; top: calc(53 * var(--sala-unit)); }
-.sala-beam { --top: var(--pv-beam); --side: var(--pv-col); --thick: 12; top: calc(-71 * var(--sala-unit)); }
-.sala-deck {
-  width: calc(2 * var(--radius)); height: calc(2 * var(--apothem));
-  transform: translate(-50%, -50%) rotateX(90deg) rotateZ(90deg);
-  clip-path: polygon(0 50%, 25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%);
-  background: var(--top);
+.garden-walk {
+  --gw-sky: #f7c9b3; --gw-horizon: #fff3cc; --gw-cloud: #fff0cf; --gw-line: #9c7854;
+  --gw-hill: #d3bfd7; --gw-hill-near: #b7c8b3; --gw-meadow-light: #d8e4ae; --gw-meadow: #93bc9b;
+  --gw-leaf: #78aa8e; --gw-leaf-light: #b5d7a8; --gw-shower-tree: #a7b776;
+  --gw-bark: #aa8469; --gw-wood-light: #dcac83; --gw-orchid: #c572a9;
+  --gw-stone: #796663; --gw-stone-line: #645154; --gw-stone-light: #ab938a;
+  --gw-pond-rim: #e4c4a4; --gw-water: #5da49f; --gw-water-light: #c6e7d2;
+  --gw-architecture: #9b6251; --gw-gable: #528e7e; --gw-cream: #fff3d3; --gw-shadow: #628e75;
+  --gw-light: #fff; --gw-unlit: #f4e3d6; --gw-text-edge: #46343c;
+  height: 300svh;
 }
-.sala-edge {
-  width: calc(var(--radius) + 0.6px); height: calc(var(--thick) * var(--sala-unit));
-  transform: rotateY(var(--angle)) translateZ(var(--apothem)) translateX(-50%); transform-origin: 0 0;
-  background: linear-gradient(var(--side), var(--top)); backface-visibility: hidden;
+@media (prefers-color-scheme: dark) {
+  .garden-walk {
+    --gw-sky: #14223f; --gw-horizon: #5e6f99; --gw-cloud: #586185; --gw-line: #8e8291;
+    --gw-hill: #545d86; --gw-hill-near: #465e73; --gw-meadow-light: #486b6c; --gw-meadow: #304d59;
+    --gw-leaf: #406978; --gw-leaf-light: #7ba89d; --gw-shower-tree: #647d69;
+    --gw-bark: #745e6b; --gw-wood-light: #ae8c89; --gw-orchid: #c787c0;
+    --gw-stone: #544c65; --gw-stone-line: #3e354e; --gw-stone-light: #726981;
+    --gw-pond-rim: #897a92; --gw-water: #3b527a; --gw-water-light: #87a7be;
+    --gw-architecture: #724e64; --gw-gable: #376971; --gw-cream: #e8d5c9; --gw-shadow: #303e57;
+    --gw-light: #ffe7c2; --gw-unlit: #c6b6bd; --gw-text-edge: #211a33;
+  }
 }
-.sala-edge:nth-child(even) { background: linear-gradient(var(--top), var(--side)); }
-.sala-post { transform: rotateY(var(--angle)) translateZ(calc(148 * var(--sala-unit))); }
-.sala-post > span {
-  width: calc(17 * var(--sala-unit)); height: calc(112 * var(--sala-unit)); top: calc(-59 * var(--sala-unit));
-  transform: rotateY(var(--post-side, 0deg)) translateZ(calc(8.5 * var(--sala-unit))) translateX(-50%); transform-origin: 0 0;
-  background: linear-gradient(var(--pv-beam) 7%, var(--pv-col) 7% 91%, var(--pv-beam) 91%); backface-visibility: hidden;
+.garden-scene {
+  position: sticky; top: 0; height: var(--garden-height); overflow: clip; isolation: isolate;
+  background: var(--gw-sky);
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='26' viewBox='0 0 28 26'%3E%3Cpath d='M14 13C9 1 1 2 2 9c0 3 3 5 6 6-7 0-5 8 0 7 3 0 5-4 6-7 1 3 3 7 6 7 5 1 7-7 0-7 3-1 6-3 6-6 1-7-7-8-12 4Z' fill='%23f8b5d0' stroke='%23744264' stroke-width='1.5'/%3E%3Cpath d='M10 5q4 2 4 7 0-5 4-7m-4 7v7' fill='none' stroke='%23744264' stroke-linecap='round'/%3E%3C/svg%3E") 14 13, pointer;
 }
-.sala-post > span:nth-child(2) { --post-side: 90deg; }
-.sala-post > span:nth-child(3) { --post-side: 180deg; }
-.sala-post > span:nth-child(4) { --post-side: 270deg; }
-.sala-plate {
-  top: calc(-6.6 * var(--sala-unit)); width: max-content; min-width: 44px; min-height: 44px;
-  transform: translateZ(calc(10 * var(--sala-unit))) translate(-50%, -50%); backface-visibility: hidden;
-  display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer;
-  font-size: calc(16 * var(--sala-unit)); line-height: 1.4;
+.garden-scene button { cursor: inherit; }
+.garden-world {
+  position: absolute; inset: 0;
+  transform: translate(var(--pan-x), var(--pan-y)) scale(var(--zoom));
+  transition: transform 650ms cubic-bezier(.22, .61, .36, 1);
 }
-.sala-plate b {
-  padding: 0.2em 0.5em; border-radius: 0.38em;
-  color: var(--ink); background: var(--surface); box-shadow: 0 2px 0 var(--pv-beam);
+.garden-mural { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.garden-night { display: none; }
+@media (prefers-color-scheme: dark) {
+  .garden-night { display: inline; }
+  .garden-day { display: none; }
 }
-.sala-eaves { --top: var(--pv-roof2); top: calc(-72 * var(--sala-unit)); }
-.sala-crown { --top: var(--pv-roof); top: calc(-110 * var(--sala-unit)); }
-.sala-face {
-  width: calc(var(--radius) + 0.8px); height: var(--slant); top: calc(-1 * var(--slant));
-  transform: rotateY(var(--angle)) translateZ(var(--apothem)) rotateX(var(--slope)) translateX(-50%); transform-origin: 0 100%;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%); backface-visibility: hidden;
-  background: linear-gradient(var(--pv-roof2), var(--pv-roof) 87%, var(--pv-base) 88% 94%, var(--pv-roof2) 95%);
+.garden-moon { filter: drop-shadow(0 0 15px #ffe7af88); }
+.garden-lantern {
+  filter: drop-shadow(0 0 7px currentColor);
+  animation: garden-drift var(--duration) var(--delay) linear infinite;
 }
-.sala-face:nth-child(even) { background: linear-gradient(var(--pv-roof), var(--pv-roof2) 87%, var(--pv-base2) 88% 94%, var(--pv-roof2) 95%); }
-.sala-tip {
-  width: calc(11 * var(--sala-unit)); height: calc(13 * var(--sala-unit)); top: calc(-12 * var(--sala-unit));
-  transform: rotateY(var(--angle)) translateZ(var(--radius)) rotateY(90deg) translateX(-40%); transform-origin: 0 0;
-  border-radius: 0 0 80% 0; clip-path: polygon(0 0, 32% 46%, 100% 81%, 100% 100%, 15% 91%); background: var(--pv-gold);
+@keyframes garden-drift {
+  0% { opacity: 0; transform: translateY(28px) rotate(-6deg); }
+  20%, 76% { opacity: .95; }
+  100% { opacity: 0; transform: translate(var(--drift), -83px) rotate(8deg); }
 }
-.sala-finial {
-  width: calc(14 * var(--sala-unit)); height: calc(24 * var(--sala-unit)); top: calc(-215 * var(--sala-unit));
-  transform: translateX(-50%); background: var(--pv-gold); border-radius: 50%;
-  clip-path: polygon(50% 0%, 66% 40%, 90% 64%, 72% 87%, 100% 100%, 0 100%, 28% 87%, 10% 64%, 34% 40%);
+.garden-word {
+  position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center;
+  min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: none;
+  color: var(--gw-unlit); font: 800 clamp(.875rem, calc(var(--word-size) * .075vw + .12rem), calc(var(--word-size) * 1px))/1.2 var(--display);
+  white-space: nowrap;
 }
-.sala-finial::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--pv-base), transparent); }
-
-.sala-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.sala-pills button {
-  min-width: 44px; min-height: 44px; max-width: 100%; padding: 4px 12px; border: 1px solid var(--edge); border-radius: 999px;
-  color: var(--ink); background: var(--surface); font-size: .875rem; cursor: pointer; overflow-wrap: anywhere;
+.garden-word span {
+  transform: skewX(-9deg) scale(1.05, .86);
+  text-shadow: 0 1px 3px var(--gw-text-edge), 0 0 2px var(--gw-text-edge);
 }
-.sala-plate[data-active] b, .sala-pills button[aria-pressed="true"] {
-  color: var(--mint-ink); background: color-mix(in srgb, var(--mint) 16%, var(--surface)); box-shadow: inset 0 0 0 2px var(--mint-ink);
+.garden-word[data-lit="true"], .garden-word[aria-expanded="true"] { color: var(--gw-light); }
+.garden-word[data-lit="true"] span, .garden-word[aria-expanded="true"] span {
+  text-shadow: 0 1px 2px var(--gw-text-edge), 0 0 9px var(--gw-light), 0 0 19px var(--gw-light);
 }
-.sala-hint, .sala-card { margin-top: 10px; }
-.sala-hint { color: var(--muted); font-size: .75rem; }
-.sala-card {
-  display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px;
-  background: var(--surface); text-align: start; font-size: .875rem; overflow-wrap: anywhere;
+.garden-word:focus-visible { z-index: 1; }
+.garden-projection { filter: drop-shadow(0 0 4px var(--gw-light)); }
+.garden-hint, .garden-invitation, .garden-card {
+  position: absolute; left: 50%; translate: -50% 0;
 }
-.sala-card strong { color: var(--mint-ink); }
+.garden-hint, .garden-more, .garden-card {
+  color: var(--ink); background: var(--surface); border: 1px solid var(--pv-gold);
+  box-shadow: 0 4px 20px #2b19302b;
+}
+.garden-hint {
+  top: clamp(16px, 5%, 48px); width: max-content; max-width: calc(100% - 32px); text-align: center;
+  padding: 6px 16px; border-radius: 24px; font-size: .875rem;
+}
+.garden-invitation { display: none; top: clamp(16px, 5%, 48px); width: max-content; max-width: calc(100% - 32px); }
+.garden-scene[data-complete="true"] .garden-hint { display: none; }
+.garden-scene[data-complete="true"] .garden-invitation { display: block; animation: garden-drop 650ms cubic-bezier(.2, .8, .35, 1.15) both; }
+.garden-more { position: relative; z-index: 1; min-height: 44px; border-radius: 24px; padding: 8px 18px; font-weight: 700; }
+.garden-more span { color: var(--gold-ink); padding-inline: 3px; }
+.garden-more:hover { border-color: var(--gold-ink); }
+@keyframes garden-drop { from { transform: translateY(-145%); } }
+.garden-petals, .garden-sparkles { position: absolute; overflow: visible; left: 50%; top: 0; pointer-events: none; }
+.garden-petals use { opacity: 0; animation: garden-petal 1.9s var(--delay) ease-out both; }
+@keyframes garden-petal {
+  0% { opacity: 0; transform: translate(var(--offset), -35px) rotate(-25deg); }
+  18%, 73% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--offset) + var(--drift)), 58vh) rotate(190deg); }
+}
+.garden-card {
+  top: clamp(78px, 15%, 140px); width: min(390px, calc(100% - 28px)); max-height: 38%; overflow: auto;
+  border-radius: 16px; padding: 15px 18px; font-size: .875rem; line-height: 1.5;
+}
+.garden-card h2 { color: var(--mint-ink); font-size: 1.2rem; padding-right: 40px; margin-bottom: 8px; }
+.garden-card p + p { margin-top: 6px; }
+.garden-close {
+  position: absolute; top: 2px; right: 3px; min-width: 44px; min-height: 44px;
+  border: 0; border-radius: 50%; background: none; font-size: 1.35rem;
+}
+.garden-close:hover { background: var(--line); }
+.garden-scene[data-shining="true"] .garden-bloom { animation: garden-shine 850ms ease-out both; }
+@keyframes garden-shine { 38%, 66% { filter: drop-shadow(0 0 5px #fff3bd) drop-shadow(0 0 9px #fff7db); } }
+.garden-sparkles { top: 90%; color: #fff4bb; filter: drop-shadow(0 0 5px #ffdd88); }
+.garden-sparkles use { opacity: 0; animation: garden-spark 485ms var(--delay) ease-out both; }
+@keyframes garden-spark {
+  from { transform: translate(calc(var(--offset) * .5), 0) scale(.25); }
+  30% { opacity: 1; }
+  to { transform: translate(var(--offset), var(--rise)) scale(1.2); opacity: 0; }
+}
+.garden-loading { position: relative; display: grid; place-items: center; height: var(--garden-height); background: var(--about-sky); }
+.garden-loading > .loading-shape { position: absolute; inset: 0; height: auto; width: 100%; border-radius: 0; }
+.garden-loading .loading-label { position: relative; }
+#about-thailand { scroll-margin-top: 24px; }
+@media (max-aspect-ratio: 1/1) {
+  .garden-world { inset-inline: -40% -28%; transform: translate(var(--pan-phone), var(--pan-y)) scale(var(--zoom)); }
+}
+@media (max-width: 760px) {
+  .garden-word { font-size: clamp(.875rem, calc(var(--word-size) * .58), 1.25rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-walk { height: auto; }
+  .garden-scene { position: relative; }
+  .garden-world { transform: none; transition: none; }
+  .garden-scene .garden-hint, .garden-petals, .garden-sparkles { display: none; }
+  .garden-scene .garden-invitation { display: block; }
+  .garden-scene[data-complete="true"] .garden-invitation, .garden-lantern { animation: none; }
+  .garden-word { color: var(--gw-light); }
+  .garden-word span { text-shadow: 0 1px 2px var(--gw-text-edge), 0 0 9px var(--gw-light); }
+}
 
 .aboutrow { display: grid; gap: 22px; text-align: center; }
 .aboutrow h2, .reach h2 { font-size: clamp(1.5rem, 3vw, 1.75rem); }
