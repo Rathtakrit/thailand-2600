@@ -6,8 +6,8 @@ import { CRITERIA, type Lang } from "@/lib/content";
 
 // Mural coordinates, from the foot of the path to the sala steps.
 const spots = [
-  [621, 752, 34], [582, 687, 32], [559, 621, 30],
-  [552, 554, 28], [599, 486, 26], [686, 426, 24],
+  [593, 705, 34], [568, 648, 32], [556, 592, 30],
+  [564, 537, 28], [605, 482, 26], [686, 426, 24],
 ] as const;
 const all = (1 << spots.length) - 1;
 const motionQuery = "(prefers-reduced-motion: reduce)";

@@ -822,7 +822,7 @@ textarea { min-height: 150px; resize: vertical; }
 }
 .garden-moon { filter: drop-shadow(0 0 15px #ffe7af88); }
 .garden-lantern {
-  filter: drop-shadow(0 0 7px currentColor);
+  filter: drop-shadow(0 0 4px #fff1c4) drop-shadow(0 0 12px currentColor);
   animation: garden-drift var(--duration) var(--delay) linear infinite;
 }
 @keyframes garden-drift {

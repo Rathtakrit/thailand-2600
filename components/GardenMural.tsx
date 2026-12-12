@@ -3,9 +3,9 @@ import type { CSSProperties } from "react";
 const path = "M425 800C481 756 505 711 496 662S470 586 491 545C523 484 587 465 640 432Q671 413 673 386L748 391Q761 423 721 450C676 481 598 502 629 559C658 613 641 701 716 746Q760 777 841 800Z";
 const petals = [0, 72, 144, 216, 288];
 const lanterns = [
-  [548, 245, 20, "#ffbd70"], [591, 173, 15, "#f6a0ad"], [655, 205, 19, "#ffca76"],
-  [746, 135, 14, "#afe2a6"], [809, 224, 26, "#ffc376"], [852, 308, 19, "#ffa261"],
-  [873, 166, 16, "#a8c9fb"], [915, 257, 21, "#f9a4c4"], [460, 163, 13, "#ffe193"],
+  [548, 245, 30, "#ffb55c"], [591, 163, 22, "#f27a9a"], [655, 205, 28, "#ffc56b"], [746, 125, 20, "#8fd9a0"],
+  [809, 214, 38, "#ff9a4d"], [852, 308, 26, "#e95f6a"], [873, 156, 22, "#8db8f5"], [915, 257, 30, "#e86fb0"],
+  [460, 163, 20, "#ffd77a"], [505, 320, 24, "#ff8a5c"], [960, 180, 18, "#ffc56b"], [620, 110, 16, "#ffb55c"],
 ] as const;
 
 function FlowerBed({ x, y, scale = 1, flower }: { x: number; y: number; scale?: number; flower: "orchid" | "mali" | "lanthom" }) {
@@ -30,9 +30,6 @@ export default function GardenMural() {
         <radialGradient id="garden-water" cx=".53" cy=".34" r=".69">
           <stop stopColor="var(--gw-water-light)" /><stop offset="1" stopColor="var(--gw-water)" />
         </radialGradient>
-        <linearGradient id="garden-paper" x2="0" y2="1">
-          <stop stopColor="currentColor" /><stop offset=".8" stopColor="#fff0ad" /><stop offset="1" stopColor="#ffbd68" />
-        </linearGradient>
         <linearGradient id="garden-ground" x2="0" y2="1">
           <stop stopColor="var(--gw-meadow-light)" /><stop offset="1" stopColor="var(--gw-meadow)" />
         </linearGradient>
@@ -164,9 +161,9 @@ export default function GardenMural() {
         {lanterns.map(([x, y, s, color], i) => (
           <g key={x} transform={`translate(${x} ${y}) scale(${s / 24})`} color={color}>
             <g className="garden-lantern" style={{ "--drift": `${i % 2 ? 19 : -21}px`, "--duration": `${12 + i % 5 * 2}s`, "--delay": `${-i * 3}s` } as CSSProperties}>
-              <path d="M-10-12Q0-17 10-12L8 10Q0 14-8 10Z" fill="url(#garden-paper)" stroke={color} strokeWidth=".65" />
+              <path d="M-10-12Q0-17 10-12L8 10Q0 14-8 10Z" fill={color} stroke="#fff3d6" strokeWidth=".5" />
               <path d="M-5-12-4 9M5-12 4 9M-9-7Q0-4 9-7M-9 4Q0 7 9 4" fill="none" stroke="#b17052" strokeWidth=".65" opacity=".56" />
-              <ellipse cy="10" rx="7.8" ry="2.5" fill="#ae704b" /><path d="M-2 10Q0 2 2 10Z" fill="#fff8c7" />
+              <path d="M-8 10Q0 14 8 10L6-2Q0 1-6-2Z" fill="#fff6c9" opacity=".7" /><ellipse cy="10" rx="7.8" ry="2.5" fill="#ae704b" /><path d="M-2 10Q0 2 2 10Z" fill="#fff8c7" />
             </g>
           </g>
         ))}
