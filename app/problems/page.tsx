@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { connection } from "next/server";
+import { Suspense } from "react";
+import LoadingState from "@/components/LoadingState";
 import TopicIcon from "@/components/TopicIcon";
 import { CATS, dict, label, REGIONS } from "@/lib/content";
 import { listProblems } from "@/lib/queries";
@@ -7,8 +8,15 @@ import { getLang } from "@/lib/session";
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-export default async function Problems({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await connection();
+export default function Problems({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return (
+    <Suspense fallback={<LoadingState section="problems" />}>
+      <ProblemsList searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function ProblemsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const region = REGIONS.find(([key]) => key === first(sp.region))?.[0] ?? "";
   const cat = CATS.find(([key]) => key === first(sp.cat))?.[0] ?? "";

@@ -65,3 +65,38 @@ test("r2Storage puts, gets and removes through the UPLOADS binding", async () =>
   await r2Storage.remove(KEY);
   assert.equal(await r2Storage.get(KEY), null);
 });
+
+test("r2Storage.open streams body, httpMetadata contentType, and httpEtag", async () => {
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+  let putOpts: unknown;
+  const bucket = {
+    put: async (_key: string, _bytes: Uint8Array, options?: unknown) => {
+      putOpts = options;
+    },
+    get: async () => ({
+      arrayBuffer: async () => bytes.slice().buffer,
+      body: stream,
+      size: bytes.byteLength,
+      httpEtag: '"abc123"',
+      httpMetadata: { contentType: "image/png" },
+    }),
+    delete: async () => {},
+  };
+  g[CF_CONTEXT] = { env: { UPLOADS: bucket }, cf: undefined, ctx: {} };
+
+  await r2Storage.put(KEY, bytes, "image/png");
+  assert.deepEqual(putOpts, { httpMetadata: { contentType: "image/png" } });
+
+  const opened = await r2Storage.open(KEY);
+  assert.ok(opened);
+  assert.equal(opened.body, stream);
+  assert.equal(opened.size, bytes.byteLength);
+  assert.equal(opened.contentType, "image/png");
+  assert.equal(opened.etag, '"abc123"');
+});

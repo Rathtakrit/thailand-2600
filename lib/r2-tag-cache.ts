@@ -58,32 +58,33 @@ export class R2TagCache {
     return `${prefix}/${buildId}/tags/${encodeURIComponent(tag)}.json`.replace(/\/+/g, "/");
   }
 
-  private requestItems(): Map<string, TagRecord | null> | undefined {
+  private requestItems(): Map<string, Promise<TagRecord | null>> | undefined {
     const als = (globalThis as { __openNextAls?: { getStore(): { requestCache?: { getOrCreate<K, V>(k: string): Map<K, V> } } | undefined } }).__openNextAls;
-    return als?.getStore()?.requestCache?.getOrCreate<string, TagRecord | null>("r2-nextMode:tagItems");
+    return als?.getStore()?.requestCache?.getOrCreate<string, Promise<TagRecord | null>>("r2-nextMode:tagItems");
   }
 
   private async resolveTags(tags: string[], bucket: R2Bucket): Promise<Map<string, TagRecord | null>> {
-    const out = new Map<string, TagRecord | null>();
-    const missing: string[] = [];
+    const unique = [...new Set(tags)];
     const reqCache = this.requestItems();
 
-    for (const tag of new Set(tags)) {
-      if (reqCache?.has(tag)) out.set(tag, reqCache.get(tag) ?? null);
-      else missing.push(tag);
-    }
-
-    if (missing.length > 0) {
-      await Promise.all(
-        missing.map(async (tag) => {
-          const obj = await bucket.get(this.keyFor(tag));
-          const record = obj ? parseTagValue(await obj.text()) : null;
-          reqCache?.set(tag, record);
-          out.set(tag, record);
-        }),
-      );
-    }
-    return out;
+    // Share one in-flight promise per tag within a request so parallel reads (e.g. header + solutions)
+    // do not fire duplicate R2 GETs for the same tag.
+    const entries = await Promise.all(
+      unique.map(async (tag): Promise<[string, TagRecord | null]> => {
+        let pending = reqCache?.get(tag);
+        if (!pending) {
+          pending = bucket.get(this.keyFor(tag))
+            .then((obj) => (obj ? obj.text().then(parseTagValue) : null))
+            .catch((err) => {
+              reqCache?.delete(tag);
+              throw err;
+            });
+          reqCache?.set(tag, pending);
+        }
+        return [tag, await pending];
+      }),
+    );
+    return new Map(entries);
   }
 
   async getLastRevalidated(tags: string[]): Promise<number> {
@@ -143,7 +144,7 @@ export class R2TagCache {
         const expire = typeof item === "string" ? null : (item.expire ?? null);
         const record: TagRecord = { revalidatedAt: stale, stale, expire };
         await bucket.put(this.keyFor(tag), JSON.stringify(record));
-        reqCache?.set(tag, record);
+        reqCache?.set(tag, Promise.resolve(record));
       }),
     );
   }

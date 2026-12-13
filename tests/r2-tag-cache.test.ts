@@ -50,3 +50,48 @@ test("R2TagCache handles expire timestamps for immediate invalidation", async ()
   assert.equal(await cache.hasBeenRevalidated(["problem:p1"], created), true);
   assert.equal(await cache.hasBeenRevalidated(["problem:p1"], Date.now()), false);
 });
+
+test("R2TagCache deduplicates concurrent reads of the same tag within a request", async () => {
+  let reads = 0;
+  const bucket = {
+    put: async () => {},
+    get: async () => {
+      reads++;
+      await new Promise((r) => setTimeout(r, 10));
+      return { text: async () => JSON.stringify({ revalidatedAt: 1000, stale: 1000, expire: null }) };
+    },
+  };
+  const maps = new Map<string, Map<unknown, unknown>>();
+  const als = {
+    getStore: () => ({
+      requestCache: {
+        getOrCreate: <K, V>(k: string) => {
+          let m = maps.get(k);
+          if (!m) {
+            m = new Map();
+            maps.set(k, m);
+          }
+          return m as Map<K, V>;
+        },
+      },
+    }),
+  };
+  const globalAny = globalThis as { __openNextAls?: unknown };
+  const prevAls = globalAny.__openNextAls;
+  globalAny.__openNextAls = als;
+  g[CF_CONTEXT] = { env: { NEXT_INC_CACHE_R2_BUCKET: bucket }, cf: undefined, ctx: {} };
+
+  try {
+    const cache = new R2TagCache();
+    const [a, b] = await Promise.all([
+      cache.hasBeenRevalidated(["problem:p1"], 500),
+      cache.hasBeenRevalidated(["problem:p1"], 500),
+    ]);
+    assert.equal(a, true);
+    assert.equal(b, true);
+    assert.equal(reads, 1);
+  } finally {
+    if (prevAls === undefined) delete globalAny.__openNextAls;
+    else globalAny.__openNextAls = prevAls;
+  }
+});

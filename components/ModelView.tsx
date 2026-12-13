@@ -9,6 +9,7 @@ import { createElement, useEffect, useRef, useState } from "react";
 
 export default function ModelView({ src, alt, hint, loading, preview, autoLoad = true }: { src: string; alt: string; hint?: string; loading: string; preview?: boolean; autoLoad?: boolean }) {
   const placeholder = useRef<HTMLElement>(null);
+  const [viewerEl, setViewerEl] = useState<HTMLElement | null>(null);
   const [requested, setRequested] = useState(false);
   const [state, setState] = useState<"waiting" | "ready" | "failed">("waiting");
   const [rotate, setRotate] = useState(false);
@@ -47,16 +48,29 @@ export default function ModelView({ src, alt, hint, loading, preview, autoLoad =
   useEffect(() => {
     if (!preview || state !== "ready") return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setRotate(!motion.matches);
+    let inView = true;
+    const update = () => setRotate(!motion.matches && inView && !document.hidden);
     update();
+    const observer = viewerEl && typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => {
+          inView = entry.isIntersecting;
+          update();
+        })
+      : null;
+    if (viewerEl) observer?.observe(viewerEl);
     motion.addEventListener("change", update);
-    return () => motion.removeEventListener("change", update);
-  }, [preview, state]);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer?.disconnect();
+      motion.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [preview, state, viewerEl]);
 
   // Gallery card: the model turns slowly by itself and cannot be dragged, so a tap opens the pitch.
   if (preview) {
     return state === "ready" ? (
-      createElement("model-viewer", { src, alt, "auto-rotate": rotate ? "" : undefined, "auto-rotate-delay": "0", "camera-orbit": "30deg 65deg auto", "interaction-prompt": "none", loading: "lazy", class: "shotmodel" })
+      createElement("model-viewer", { ref: setViewerEl, src, alt, "auto-rotate": rotate ? "" : undefined, "auto-rotate-delay": "0", "camera-orbit": "30deg 65deg auto", "interaction-prompt": "none", loading: "lazy", class: "shotmodel" })
     ) : (
       <span className="shotmodel" ref={placeholder} onPointerEnter={load} onPointerDown={load} role={requested && state === "waiting" ? "status" : undefined}>
         {requested || autoLoad ? loading : "3D"}
