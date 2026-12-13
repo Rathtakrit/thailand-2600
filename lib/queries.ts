@@ -1,13 +1,31 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
+import { cache } from "react";
 import type { Lang } from "./content";
 import { getDb, schema } from "./db";
 import { finalScore, type Scores } from "./scoring";
 
 const { problems, solutions, comments, likes, votes, users, reviews, translations, reports } = schema;
 
+// stale: 300 meets Next.js 16's 5-minute threshold so cached reads join the prefetched App Shell.
+// Server Actions call updateTag + refresh(), which still clears the browser cache right away.
+const CACHE_LIFE = { stale: 300, revalidate: 3600, expire: 86400 };
+const PROBLEM_LIST_LIMIT = 200;
 const seenCount = sql<number>`(select count(*)::int from votes v where v.problem_id = "problems"."id")`;
+const problemExcerpt = sql<string>`case when length(${problems.body}) > 220 then left(${problems.body}, 220) || '…' else ${problems.body} end`;
 
-export async function listProblems(filter: { region?: string; cat?: string; sort?: string }) {
+export async function currentBeYear() {
+  "use cache";
+  cacheLife("days");
+  return new Date().getFullYear() + 543;
+}
+
+async function listProblemsSql(region: string, cat: string, sort: string) {
+  "use cache: remote";
+  cacheLife(CACHE_LIFE);
+  cacheTag("problems");
+
   const db = await getDb();
   const voteTotals = db
     .select({ problemId: votes.problemId, total: count().as("vote_count") })
@@ -21,28 +39,71 @@ export async function listProblems(filter: { region?: string; cat?: string; sort
     .as("solution_totals");
   const seen = sql<number>`coalesce(${voteTotals.total}, 0)::int`;
   const sols = sql<number>`coalesce(${solutionTotals.total}, 0)::int`;
-  const where = and(filter.region ? eq(problems.region, filter.region) : undefined, filter.cat ? eq(problems.cat, filter.cat) : undefined);
-  const order = filter.sort === "seen" ? desc(seen) : filter.sort === "sol" ? desc(sols) : desc(problems.createdAt);
+  const where = and(region ? eq(problems.region, region) : undefined, cat ? eq(problems.cat, cat) : undefined);
+  const order = sort === "seen" ? desc(seen) : sort === "sol" ? desc(sols) : desc(problems.createdAt);
   return db
-    .select({ id: problems.id, title: problems.title, body: problems.body, cat: problems.cat, region: problems.region, example: problems.example, seen, sols, total: sql<number>`count(*) over ()::int` })
+    .select({
+      id: problems.id, title: problems.title, body: problemExcerpt, cat: problems.cat,
+      region: problems.region, example: problems.example, createdAt: problems.createdAt,
+      seen, sols, total: sql<number>`count(*) over ()::int`,
+    })
     .from(problems)
     .leftJoin(voteTotals, eq(problems.id, voteTotals.problemId))
     .leftJoin(solutionTotals, eq(problems.id, solutionTotals.problemId))
     .where(where)
     .orderBy(order, desc(problems.createdAt))
-    .limit(200);
+    .limit(PROBLEM_LIST_LIMIT);
+}
+
+export async function listProblems(filter: { region?: string; cat?: string; sort?: string }) {
+  const region = filter.region ?? "";
+  const cat = filter.cat ?? "";
+  const sort = filter.sort ?? "new";
+  // Reuse one cached unfiltered list across every region/category/sort click while the whole
+  // catalog fits inside the page limit, avoiding 200+ cold per-filter cache keys.
+  const all = await listProblemsSql("", "", "new");
+  const totalAll = all[0]?.total ?? 0;
+  if (totalAll > PROBLEM_LIST_LIMIT && (region || cat || sort !== "new")) {
+    return listProblemsSql(region, cat, sort);
+  }
+  let rows = region || cat
+    ? all.filter((p) => (!region || p.region === region) && (!cat || p.cat === cat))
+    : all;
+  if (sort === "seen") {
+    rows = [...rows].sort((a, b) => b.seen - a.seen || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  } else if (sort === "sol") {
+    rows = [...rows].sort((a, b) => b.sols - a.sols || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+  const total = rows.length;
+  return rows.map((p) => (p.total === total ? p : { ...p, total }));
 }
 
 export async function homeStats() {
+  "use cache: remote";
+  cacheLife(CACHE_LIFE);
+  cacheTag("home-stats");
+
   const db = await getDb();
-  const [[s], byRegion] = await Promise.all([
-    db.select({ n: count() }).from(solutions),
-    db.select({ region: problems.region, n: count() }).from(problems).groupBy(problems.region),
-  ]);
-  return { problems: byRegion.reduce((total, r) => total + r.n, 0), solutions: s.n, byRegion: Object.fromEntries(byRegion.map((r) => [r.region, r.n])) as Record<string, number> };
+  const byRegion = await db
+    .select({
+      region: problems.region,
+      n: count(),
+      solutions: sql<number>`(select count(*)::int from solutions)`,
+    })
+    .from(problems)
+    .groupBy(problems.region);
+  return {
+    problems: byRegion.reduce((total, r) => total + r.n, 0),
+    solutions: byRegion[0]?.solutions ?? 0,
+    byRegion: Object.fromEntries(byRegion.map((r) => [r.region, r.n])) as Record<string, number>,
+  };
 }
 
 export async function topPitches(limit = 3) {
+  "use cache: remote";
+  cacheLife(CACHE_LIFE);
+  cacheTag("top-pitches");
+
   const db = await getDb();
   const reviewScores = db
     .select({ solutionId: reviews.solutionId, scores: sql<Scores[]>`jsonb_agg(${reviews.scores})`.as("scores") })
@@ -66,25 +127,64 @@ export async function topPitches(limit = 3) {
   }).sort((a, b) => b.total - a.total).slice(0, limit);
 }
 
-export async function getProblemHeader(id: string, userId: string | null, lang: Lang) {
+export async function getPublicProblemHeader(id: string, lang: Lang) {
+  "use cache: remote";
+  cacheLife(CACHE_LIFE);
+  cacheTag(`problem:${id}`);
+
   const db = await getDb();
   const [row] = await db
     .select({
       id: problems.id, title: problems.title, body: problems.body, cat: problems.cat, region: problems.region,
       example: problems.example, authorId: problems.authorId, createdAt: problems.createdAt,
-      authorName: users.name, seen: seenCount, voter: votes.userId, translation: translations.data,
+      authorName: users.name, seen: seenCount, translation: translations.data,
     })
     .from(problems)
     .leftJoin(users, eq(users.id, problems.authorId))
-    .leftJoin(votes, userId ? and(eq(votes.problemId, problems.id), eq(votes.userId, userId)) : sql`false`)
     .leftJoin(translations, and(eq(translations.kind, "problem"), eq(translations.refId, problems.id), eq(translations.lang, lang)))
     .where(eq(problems.id, id));
   if (!row) return null;
-  const { voter, translation, ...problem } = row;
-  return { problem, seenByMe: voter !== null, translation: translation ?? undefined };
+  const { translation, ...problem } = row;
+  return { problem, translation: translation ?? undefined };
 }
 
-export async function getProblemSolutions(id: string, userId: string | null, lang: Lang) {
+/** Per-user vote, like, report, and review state for one problem in a single SQL roundtrip. */
+export const getUserProblemState = cache(async (problemId: string, userId: string | null) => {
+  if (!userId) {
+    return {
+      seenByMe: false,
+      liked: new Set<string>(),
+      reported: new Set<string>(),
+      myReviews: new Map<string, Scores>(),
+    };
+  }
+  const db = await getDb();
+  const res = await db.execute<{
+    voted: boolean;
+    liked: string[];
+    reported: string[];
+    reviews: { solutionId: string; scores: Scores }[];
+  }>(sql`
+    select
+      exists(select 1 from ${votes} where ${votes.problemId} = ${problemId} and ${votes.userId} = ${userId}) as voted,
+      coalesce((select jsonb_agg(${likes.solutionId}) from ${likes} inner join ${solutions} on ${solutions.id} = ${likes.solutionId} where ${solutions.problemId} = ${problemId} and ${likes.userId} = ${userId}), '[]'::jsonb) as liked,
+      coalesce((select jsonb_agg(${reports.solutionId}) from ${reports} inner join ${solutions} on ${solutions.id} = ${reports.solutionId} where ${solutions.problemId} = ${problemId} and ${reports.reporterId} = ${userId}), '[]'::jsonb) as reported,
+      coalesce((select jsonb_agg(jsonb_build_object('solutionId', ${reviews.solutionId}, 'scores', ${reviews.scores})) from ${reviews} inner join ${solutions} on ${solutions.id} = ${reviews.solutionId} where ${solutions.problemId} = ${problemId} and ${reviews.userId} = ${userId}), '[]'::jsonb) as reviews
+  `);
+  const row = res.rows[0];
+  return {
+    seenByMe: Boolean(row?.voted),
+    liked: new Set(row?.liked ?? []),
+    reported: new Set(row?.reported ?? []),
+    myReviews: new Map((row?.reviews ?? []).map((r) => [r.solutionId, r.scores])),
+  };
+});
+
+async function getPublicProblemSolutions(id: string, lang: Lang) {
+  "use cache: remote";
+  cacheLife(CACHE_LIFE);
+  cacheTag(`problem:${id}`);
+
   const db = await getDb();
   const likeCount = sql<number>`(select count(*)::int from likes l where l.solution_id = "solutions"."id")`;
   const forProblem = eq(solutions.problemId, id);
@@ -94,11 +194,9 @@ export async function getProblemSolutions(id: string, userId: string | null, lan
       id: solutions.id, title: solutions.title, body: solutions.body, authorId: solutions.authorId,
       createdAt: solutions.createdAt, authorName: users.name, likes: likeCount, aiStatus: solutions.aiStatus,
       ai: solutions.ai, aiAt: solutions.aiAt, imageId: solutions.imageId, modelId: solutions.modelId,
-      likedBy: likes.userId, reportedBy: reports.reporterId, translation: translations.data,
+      translation: translations.data,
     }).from(solutions)
       .leftJoin(users, eq(users.id, solutions.authorId))
-      .leftJoin(likes, userId ? and(eq(likes.solutionId, solutions.id), eq(likes.userId, userId)) : sql`false`)
-      .leftJoin(reports, userId ? and(eq(reports.solutionId, solutions.id), eq(reports.reporterId, userId)) : sql`false`)
       .leftJoin(translations, and(eq(translations.kind, "solution"), eq(translations.refId, solutions.id), eq(translations.lang, lang)))
       .where(forProblem)
       .orderBy(desc(likeCount), asc(solutions.createdAt)),
@@ -111,41 +209,61 @@ export async function getProblemSolutions(id: string, userId: string | null, lan
       .leftJoin(translations, and(eq(translations.kind, "comment"), eq(translations.refId, comments.id), eq(translations.lang, lang)))
       .where(forProblem)
       .orderBy(asc(comments.createdAt)),
-    db.select({ solutionId: reviews.solutionId, userId: reviews.userId, scores: reviews.scores })
+    db.select({ solutionId: reviews.solutionId, scores: reviews.scores })
       .from(reviews)
       .innerJoin(solutions, eq(solutions.id, reviews.solutionId))
       .where(forProblem),
   ]);
 
-  const reviewsBy = new Map<string, Scores[]>();
-  const myReviews = new Map<string, Scores>();
+  const reviewsBy: Record<string, Scores[]> = {};
   for (const r of revs) {
-    const group = reviewsBy.get(r.solutionId);
-    if (group) group.push(r.scores);
-    else reviewsBy.set(r.solutionId, [r.scores]);
-    if (r.userId === userId) myReviews.set(r.solutionId, r.scores);
+    (reviewsBy[r.solutionId] ??= []).push(r.scores);
   }
-
-  const liked = new Set<string>();
-  const reported = new Set<string>();
-  const tr = new Map<string, Record<string, string>>();
-  const now = Date.now();
-  const sols = solRows.map(({ likedBy, reportedBy, translation, ...s }) => {
-    if (likedBy !== null) liked.add(s.id);
-    if (reportedBy !== null) reported.add(s.id);
-    if (translation) tr.set(`solution:${s.id}`, translation);
-    // A lost verdict becomes retryable after three minutes.
-    const expired = now - (s.aiAt ?? s.createdAt).getTime() > 3 * 60 * 1000;
-    return { ...s, status: s.aiStatus === "pending" && expired ? "failed" : s.aiStatus };
+  const tr: Record<string, Record<string, string>> = {};
+  const sols = solRows.map(({ translation, ...s }) => {
+    if (translation) tr[`solution:${s.id}`] = translation;
+    return s;
   });
   for (const c of cmts) {
-    if (c.translation) tr.set(`comment:${c.id}`, c.translation);
+    if (c.translation) tr[`comment:${c.id}`] = c.translation;
   }
-  return { sols, comments: cmts, liked, reviewsBy, myReviews, tr, reported };
+  return { sols, comments: cmts, reviewsBy, tr };
+}
+
+export async function getProblemSolutions(id: string, userId: string | null, lang: Lang) {
+  const [pub, mine] = await Promise.all([
+    getPublicProblemSolutions(id, lang),
+    getUserProblemState(id, userId),
+  ]);
+
+  let now = 0;
+  if (pub.sols.some((s) => s.aiStatus === "pending")) {
+    await connection();
+    now = Date.now();
+  }
+  const sols = pub.sols.map((s) => {
+    // A lost verdict becomes retryable after three minutes.
+    const expired = s.aiStatus === "pending" && now - new Date(s.aiAt ?? s.createdAt).getTime() > 3 * 60 * 1000;
+    return { ...s, status: expired ? "failed" : s.aiStatus };
+  });
+
+  return {
+    sols,
+    comments: pub.comments,
+    liked: mine.liked,
+    reviewsBy: new Map(Object.entries(pub.reviewsBy)),
+    myReviews: mine.myReviews,
+    tr: new Map(Object.entries(pub.tr)),
+    reported: mine.reported,
+  };
 }
 
 /** Every solution that has a picture, drawing or 3D model, newest first, with its score and likes. */
 export async function listVisuals() {
+  "use cache: remote";
+  cacheLife(CACHE_LIFE);
+  cacheTag("visuals");
+
   const db = await getDb();
   const gallery = db.$with("gallery").as(db
     .select({ id: solutions.id })

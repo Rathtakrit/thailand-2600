@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { sendFeedback } from "@/app/actions";
 import Flutter from "@/components/Flutter";
 import Pavilion3D from "@/components/Pavilion3D";
 import SubmitButton from "@/components/SubmitButton";
 import { aboutText, CONTACTS } from "@/lib/about";
-import { getContext } from "@/lib/session";
+import type { Lang } from "@/lib/content";
+import { getContext, getLang } from "@/lib/session";
 
 const ContactIcon = ({ kind }: { kind: "cake" | "kiwi" }) =>
   kind === "cake" ? (
@@ -57,10 +59,33 @@ function AboutIcon({ path, className }: { path: string; className?: string }) {
   );
 }
 
-export default async function About({ searchParams }: { searchParams: Promise<{ feedback?: string | string[] }> }) {
-  const [{ lang, userId }, { feedback }] = await Promise.all([getContext(), searchParams]);
+async function FeedbackBox({ searchParams, lang }: { searchParams: Promise<{ feedback?: string | string[] }>; lang: Lang }) {
+  const [{ userId }, { feedback }] = await Promise.all([getContext(), searchParams]);
   const a = aboutText(lang);
   const status = feedback === "sent" ? a.feedbackSent : feedback === "short" ? a.feedbackShort : feedback === "limit" ? a.feedbackLimit : null;
+  return (
+    <details className="fb" id="feedback" open={status !== null}>
+      <summary className="btn"><span aria-hidden="true">✉</span> {a.feedback}</summary>
+      {status && <p className="small" role="status">{status}</p>}
+      {!userId ? (
+        <Link className="btn fb-send" href="/signin?next=%2Fabout">{a.feedbackSignIn}</Link>
+      ) : feedback !== "sent" && (
+        <form className="form" action={sendFeedback}>
+          <div className="field">
+            <label htmlFor="feedback-body">{a.feedbackLabel}</label>
+            <textarea id="feedback-body" name="body" required minLength={10} maxLength={2000} rows={4} aria-describedby="feedback-note" />
+            <p className="small" id="feedback-note">{a.feedbackNote}</p>
+          </div>
+          <div><SubmitButton className="btn fb-send">{a.feedbackSend}</SubmitButton></div>
+        </form>
+      )}
+    </details>
+  );
+}
+
+export default async function About({ searchParams }: { searchParams: Promise<{ feedback?: string | string[] }> }) {
+  const lang = await getLang();
+  const a = aboutText(lang);
   return (
     <div className="pav">
       <Flutter />
@@ -128,22 +153,9 @@ export default async function About({ searchParams }: { searchParams: Promise<{ 
           <div>
             <h2 id="about-contact">{a.contactHead}</h2>
             <p>{a.contactLede}</p>
-            <details className="fb" id="feedback" open={status !== null}>
-              <summary className="btn"><span aria-hidden="true">✉</span> {a.feedback}</summary>
-              {status && <p className="small" role="status">{status}</p>}
-              {!userId ? (
-                <Link className="btn fb-send" href="/signin?next=%2Fabout">{a.feedbackSignIn}</Link>
-              ) : feedback !== "sent" && (
-                <form className="form" action={sendFeedback}>
-                  <div className="field">
-                    <label htmlFor="feedback-body">{a.feedbackLabel}</label>
-                    <textarea id="feedback-body" name="body" required minLength={10} maxLength={2000} rows={4} aria-describedby="feedback-note" />
-                    <p className="small" id="feedback-note">{a.feedbackNote}</p>
-                  </div>
-                  <div><SubmitButton className="btn fb-send">{a.feedbackSend}</SubmitButton></div>
-                </form>
-              )}
-            </details>
+            <Suspense fallback={<details className="fb" id="feedback"><summary className="btn"><span aria-hidden="true">✉</span> {a.feedback}</summary></details>}>
+              <FeedbackBox searchParams={searchParams} lang={lang} />
+            </Suspense>
           </div>
           <ul className="people">
             {CONTACTS.map((c) => (

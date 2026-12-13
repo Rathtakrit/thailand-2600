@@ -77,26 +77,49 @@ export default function Map3D({ counts, thai, regionNames, hrefs, labels, childr
       const colourOf = (region: string) => new THREE.Color(css.getPropertyValue(`--rg-${region}`).trim() || "#cccccc");
 
       const geometry = new THREE.CylinderGeometry(R * 0.94, R * 0.94, 1, 6);
-      const blocks = PROVINCES.map((prov, i) => {
-        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 }));
-        mesh.position.set((prov.col + (prov.row % 2) * 0.5) * stepX - spanX / 2, 0, prov.row * stepZ - spanZ / 2);
-        mesh.userData.height = 0.35;
-        mesh.userData.index = i;
-        scene.add(mesh);
-        return mesh;
-      });
+      const baseMaterial = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 });
+      const highlightMaterial = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 });
+      const instanced = new THREE.InstancedMesh(geometry, baseMaterial, PROVINCES.length);
+      instanced.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), reach + 2);
+      const highlight = new THREE.Mesh(geometry, highlightMaterial);
+      highlight.visible = false;
+      scene.add(instanced, highlight);
 
-      const apply: Apply = (c, pick) => {
-        blocks.forEach((mesh, i) => {
-          const prov = PROVINCES[i];
-          const n = c[prov.region] ?? 0;
-          const isPicked = pick === i;
-          mesh.userData.height = 0.35 + Math.min(n, 4) * 0.18 + (isPicked ? 0.6 : 0);
-          const base = colourOf(prov.region);
-          if (n === 0 && !isPicked) base.lerp(colourOf("none"), 0.5);
-          mesh.material.color.copy(base);
-          mesh.material.emissive.copy(base).multiplyScalar(isPicked ? 0.45 : 0);
-        });
+      const xs = new Float32Array(PROVINCES.length);
+      const zs = new Float32Array(PROVINCES.length);
+      const heights = new Float32Array(PROVINCES.length);
+      const targets = new Float32Array(PROVINCES.length);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < PROVINCES.length; i++) {
+        const prov = PROVINCES[i];
+        xs[i] = (prov.col + (prov.row % 2) * 0.5) * stepX - spanX / 2;
+        zs[i] = prov.row * stepZ - spanZ / 2;
+        heights[i] = 0.35;
+        targets[i] = 0.35;
+      }
+
+      let activePick: number | null = null;
+      let matrixDirty = true;
+      let visible = false;
+      let frame = 0;
+
+      const writeMatrices = () => {
+        for (let i = 0; i < PROVINCES.length; i++) {
+          const h = heights[i];
+          if (i === activePick) {
+            dummy.position.set(xs[i], 0, zs[i]);
+            dummy.scale.set(0, 0, 0);
+            highlight.position.set(xs[i], h / 2, zs[i]);
+            highlight.scale.set(1, h, 1);
+          } else {
+            dummy.position.set(xs[i], h / 2, zs[i]);
+            dummy.scale.set(1, h, 1);
+          }
+          dummy.updateMatrix();
+          instanced.setMatrixAt(i, dummy.matrix);
+        }
+        instanced.instanceMatrix.needsUpdate = true;
+        matrixDirty = false;
       };
 
       const controls = new OrbitControls(camera, canvas);
@@ -113,6 +136,54 @@ export default function Map3D({ counts, thai, regionNames, hrefs, labels, childr
       // A sideways drag turns the map; an up-or-down swipe still scrolls the page on a phone.
       canvas.style.touchAction = "pan-y";
 
+      const prevPos = new THREE.Vector3();
+      const tick = () => {
+        frame = 0;
+        if (!visible || document.hidden) return;
+        prevPos.copy(camera.position);
+        controls.update();
+        let animating = controls.autoRotate || prevPos.distanceToSquared(camera.position) > 1e-8;
+        for (let i = 0; i < PROVINCES.length; i++) {
+          const diff = targets[i] - heights[i];
+          if (Math.abs(diff) > 0.002) {
+            heights[i] += diff * 0.18;
+            matrixDirty = true;
+            animating = true;
+          } else if (diff !== 0) {
+            heights[i] = targets[i];
+            matrixDirty = true;
+          }
+        }
+        if (matrixDirty) writeMatrices();
+        renderer.render(scene, camera);
+        if (animating) frame = requestAnimationFrame(tick);
+      };
+
+      const wake = () => {
+        if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
+      };
+
+      const apply: Apply = (c, pick) => {
+        activePick = pick;
+        highlight.visible = pick !== null;
+        for (let i = 0; i < PROVINCES.length; i++) {
+          const prov = PROVINCES[i];
+          const n = c[prov.region] ?? 0;
+          const isPicked = pick === i;
+          targets[i] = 0.35 + Math.min(n, 4) * 0.18 + (isPicked ? 0.6 : 0);
+          const base = colourOf(prov.region);
+          if (n === 0 && !isPicked) base.lerp(colourOf("none"), 0.5);
+          instanced.setColorAt(i, base);
+          if (isPicked) {
+            highlightMaterial.color.copy(base);
+            highlightMaterial.emissive.copy(base).multiplyScalar(0.45);
+          }
+        }
+        if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
+        matrixDirty = true;
+        wake();
+      };
+
       const fit = () => {
         const w = host.clientWidth, h = host.clientHeight;
         if (!w || !h) return;
@@ -125,6 +196,7 @@ export default function Map3D({ counts, thai, regionNames, hrefs, labels, childr
         const dir = camera.position.clone().sub(controls.target);
         camera.position.copy(controls.target).add(dir.setLength(distance));
         camera.updateProjectionMatrix();
+        wake();
       };
       fit();
       const resize = new ResizeObserver(fit);
@@ -132,38 +204,49 @@ export default function Map3D({ counts, thai, regionNames, hrefs, labels, childr
 
       // Tap (not drag) picks a province.
       const ray = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
       let downAt: [number, number] | null = null;
       const onDown = (e: PointerEvent) => {
         downAt = [e.clientX, e.clientY];
         controls.autoRotate = false;
+        wake();
       };
       const onUp = (e: PointerEvent) => {
         if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
         const r = canvas.getBoundingClientRect();
-        ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-        const hit = ray.intersectObjects(blocks)[0];
-        setPicked(hit ? (hit.object.userData.index as number) : null);
+        pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(pointer, camera);
+        const targetsToHit = highlight.visible ? [instanced, highlight] : [instanced];
+        const hit = ray.intersectObjects(targetsToHit)[0];
+        if (!hit) setPicked(null);
+        else if (hit.object === highlight) setPicked(activePick);
+        else setPicked(hit.instanceId ?? null);
       };
       canvas.addEventListener("pointerdown", onDown);
       canvas.addEventListener("pointerup", onUp);
+      controls.addEventListener("change", wake);
+      controls.addEventListener("start", wake);
 
-      // Only draw while the map is on screen.
-      let frame = 0;
-      const tick = () => {
-        frame = requestAnimationFrame(tick);
-        controls.update();
-        for (const mesh of blocks) {
-          const h = mesh.scale.y + (mesh.userData.height - mesh.scale.y) * 0.18;
-          mesh.scale.y = h;
-          mesh.position.y = h / 2;
-        }
-        renderer.render(scene, camera);
-      };
+      // Only draw while the map is on screen and the tab is visible.
       const watch = new IntersectionObserver(([entry]) => {
-        cancelAnimationFrame(frame);
-        if (entry.isIntersecting) tick();
+        visible = entry.isIntersecting;
+        if (visible) wake();
+        else if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
       });
       watch.observe(host);
+
+      const onVisibility = () => {
+        if (document.hidden && frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        } else if (!document.hidden) {
+          wake();
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibility);
 
       // Day and night have different block colours.
       const scheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -172,18 +255,24 @@ export default function Map3D({ counts, thai, regionNames, hrefs, labels, childr
 
       live.current = apply;
       recolour();
+      writeMatrices();
+      renderer.render(scene, camera);
       setReady(true);
 
       cleanup = () => {
-        cancelAnimationFrame(frame);
+        if (frame) cancelAnimationFrame(frame);
+        document.removeEventListener("visibilitychange", onVisibility);
         scheme.removeEventListener("change", recolour);
+        controls.removeEventListener("change", wake);
+        controls.removeEventListener("start", wake);
         watch.disconnect();
         resize.disconnect();
         canvas.removeEventListener("pointerdown", onDown);
         canvas.removeEventListener("pointerup", onUp);
         controls.dispose();
         geometry.dispose();
-        blocks.forEach((m) => m.material.dispose());
+        baseMaterial.dispose();
+        highlightMaterial.dispose();
         renderer.dispose();
         canvas.remove();
         live.current = null;

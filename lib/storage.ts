@@ -7,9 +7,17 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
  * On Cloudflare: the R2 bucket behind the UPLOADS binding (wrangler.jsonc), picked when
  * STORAGE=r2. Nothing else in the app touches files directly.
  */
+export type StoredObject = {
+  body: ReadableStream<Uint8Array> | Uint8Array;
+  size: number;
+  contentType?: string;
+  etag?: string;
+};
+
 export type Storage = {
-  put(key: string, bytes: Uint8Array): Promise<void>;
+  put(key: string, bytes: Uint8Array, contentType?: string): Promise<void>;
   get(key: string): Promise<Uint8Array | null>;
+  open(key: string): Promise<StoredObject | null>;
   remove(key: string): Promise<void>;
 };
 
@@ -34,6 +42,10 @@ const localStorage: Storage = {
       return null;
     }
   },
+  async open(key) {
+    const bytes = await localStorage.get(key);
+    return bytes ? { body: bytes, size: bytes.byteLength } : null;
+  },
   async remove(key) {
     await rm(fileFor(key), { force: true });
   },
@@ -41,9 +53,17 @@ const localStorage: Storage = {
 
 // The R2 bucket behind the UPLOADS binding. The full R2Bucket type comes from
 // @cloudflare/workers-types, which is not installed, so this is the shape of the API we use.
+type R2Object = {
+  arrayBuffer(): Promise<ArrayBuffer>;
+  body?: ReadableStream<Uint8Array>;
+  size?: number;
+  httpEtag?: string;
+  httpMetadata?: { contentType?: string };
+};
+
 type R2Bucket = {
-  put(key: string, bytes: Uint8Array): Promise<unknown>;
-  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  put(key: string, bytes: Uint8Array, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  get(key: string): Promise<R2Object | null>;
   delete(key: string): Promise<void>;
 };
 
@@ -57,13 +77,34 @@ const bucketFor = (key: string): R2Bucket => {
 };
 
 export const r2Storage: Storage = {
-  async put(key, bytes) {
-    await bucketFor(key).put(key, bytes);
+  async put(key, bytes, contentType) {
+    const bucket = bucketFor(key);
+    if (contentType) await bucket.put(key, bytes, { httpMetadata: { contentType } });
+    else await bucket.put(key, bytes);
   },
   async get(key) {
     const object = await bucketFor(key).get(key);
     if (!object) return null;
     return new Uint8Array(await object.arrayBuffer());
+  },
+  async open(key) {
+    const object = await bucketFor(key).get(key);
+    if (!object) return null;
+    if (object.body) {
+      return {
+        body: object.body,
+        size: object.size ?? 0,
+        contentType: object.httpMetadata?.contentType,
+        etag: object.httpEtag,
+      };
+    }
+    const bytes = new Uint8Array(await object.arrayBuffer());
+    return {
+      body: bytes,
+      size: bytes.byteLength,
+      contentType: object.httpMetadata?.contentType,
+      etag: object.httpEtag,
+    };
   },
   async remove(key) {
     await bucketFor(key).delete(key);

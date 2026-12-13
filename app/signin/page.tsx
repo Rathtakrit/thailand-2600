@@ -2,16 +2,15 @@ import { redirect } from "next/navigation";
 import { signInWith } from "@/app/actions";
 import { hasDevSignIn, hasGoogle, hasLine } from "@/auth";
 import Ticket from "@/components/Ticket";
+import { currentBeYear } from "@/lib/queries";
 import { getContext } from "@/lib/session";
 import { safeNext } from "@/lib/next-path";
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { stale, next } = await searchParams;
+  const [{ stale, next }, { t, userId }, year] = await Promise.all([searchParams, getContext(), currentBeYear()]);
   const returnTo = safeNext(typeof next === "string" ? next : "/");
-  const { t, userId } = await getContext();
   // "stale" means the session points at an account that no longer exists, so let them sign in again.
   if (userId && !stale) redirect(returnTo);
-  const year = new Date().getFullYear() + 543;
 
   return (
     <div className="signin">

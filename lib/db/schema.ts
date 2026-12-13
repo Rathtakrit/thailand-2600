@@ -16,41 +16,61 @@ export const users = pgTable(
   (t) => [uniqueIndex("users_provider_account").on(t.provider, t.providerAccountId)],
 );
 
-export const problems = pgTable("problems", {
-  id: text("id").primaryKey(),
-  title: text("title").notNull(),
-  body: text("body").notNull(),
-  cat: text("cat").notNull(),
-  region: text("region").notNull(),
-  authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
-  example: boolean("example").notNull().default(false),
-  createdAt: createdAt(),
-});
+export const problems = pgTable(
+  "problems",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    cat: text("cat").notNull(),
+    region: text("region").notNull(),
+    authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+    example: boolean("example").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("problems_created_at").on(t.createdAt),
+    index("problems_region_cat_created").on(t.region, t.cat, t.createdAt),
+  ],
+);
 
-export const solutions = pgTable("solutions", {
-  id: text("id").primaryKey(),
-  problemId: text("problem_id").notNull().references(() => problems.id, { onDelete: "cascade" }),
-  title: text("title").notNull(),
-  body: text("body").notNull(),
-  authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
-  /** The pitch's picture, if it has one (an uploaded file). */
-  imageId: text("image_id").references(() => files.id, { onDelete: "set null" }),
-  /** The pitch's 3D model, if it has one (an uploaded .glb file). */
-  modelId: text("model_id").references(() => files.id, { onDelete: "set null" }),
-  /** AI judging: "none" (not asked), "pending", "done", "refused" or "failed". */
-  aiStatus: text("ai_status").notNull().default("none"),
-  ai: jsonb("ai").$type<Verdict>(),
-  aiAt: timestamp("ai_at", { withTimezone: true }),
-  createdAt: createdAt(),
-});
+export const solutions = pgTable(
+  "solutions",
+  {
+    id: text("id").primaryKey(),
+    problemId: text("problem_id").notNull().references(() => problems.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+    /** The pitch's picture, if it has one (an uploaded file). */
+    imageId: text("image_id").references(() => files.id, { onDelete: "set null" }),
+    /** The pitch's 3D model, if it has one (an uploaded .glb file). */
+    modelId: text("model_id").references(() => files.id, { onDelete: "set null" }),
+    /** AI judging: "none" (not asked), "pending", "done", "refused" or "failed". */
+    aiStatus: text("ai_status").notNull().default("none"),
+    ai: jsonb("ai").$type<Verdict>(),
+    aiAt: timestamp("ai_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("solutions_problem_created").on(t.problemId, t.createdAt),
+    index("solutions_created_at").on(t.createdAt),
+    index("solutions_image_id").on(t.imageId),
+    index("solutions_model_id").on(t.modelId),
+  ],
+);
 
-export const comments = pgTable("comments", {
-  id: text("id").primaryKey(),
-  solutionId: text("solution_id").notNull().references(() => solutions.id, { onDelete: "cascade" }),
-  body: text("body").notNull(),
-  authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
-  createdAt: createdAt(),
-});
+export const comments = pgTable(
+  "comments",
+  {
+    id: text("id").primaryKey(),
+    solutionId: text("solution_id").notNull().references(() => solutions.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("comments_solution_created").on(t.solutionId, t.createdAt)],
+);
 
 /** One row per person who liked a solution. */
 export const likes = pgTable(
@@ -60,7 +80,7 @@ export const likes = pgTable(
     solutionId: text("solution_id").notNull().references(() => solutions.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.solutionId] })],
+  (t) => [primaryKey({ columns: [t.userId, t.solutionId] }), index("likes_solution").on(t.solutionId)],
 );
 
 /** One row per person who said "I see this problem too". */
@@ -71,7 +91,7 @@ export const votes = pgTable(
     problemId: text("problem_id").notNull().references(() => problems.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.problemId] })],
+  (t) => [primaryKey({ columns: [t.userId, t.problemId] }), index("votes_problem").on(t.problemId)],
 );
 
 /** One person's own six scores for a solution. Each counts as one vote beside the AI judge's three. */
@@ -83,7 +103,7 @@ export const reviews = pgTable(
     scores: jsonb("scores").$type<Scores>().notNull(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.solutionId] })],
+  (t) => [primaryKey({ columns: [t.userId, t.solutionId] }), index("reviews_solution").on(t.solutionId)],
 );
 
 /** Saved translations of a problem, solution (with its verdict) or comment, so each is translated once. */
