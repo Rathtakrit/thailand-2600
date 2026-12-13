@@ -4,82 +4,53 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { aboutText } from "@/lib/about";
 import { CRITERIA, type Lang } from "@/lib/content";
 
-// Mural coordinates, from the foot of the path to the sala steps.
-const spots = [
-  [593, 705, 34], [568, 648, 32], [556, 592, 30],
-  [564, 537, 28], [605, 482, 26], [686, 426, 24],
-] as const;
-const all = (1 << spots.length) - 1;
+// Spots on GardenMural's path (x, y and letter size in its 1600 × 900 frame), from the near end to the town hall.
+const spots = [[819, 780, 30], [836, 668, 24], [838, 597, 19.2], [822, 551, 15.4], [792, 522, 12.3], [797, 503, 9.8]] as const;
+// Camera for each step: how far it zooms toward the town hall, and how low on screen its base sits.
+const zoom = [1, 1.35, 1.75, 2.25, 2.85, 3.5, 4.2];
+const aim = [490 / 900, .56, .58, .61, .65, .7, .8];
 const motionQuery = "(prefers-reduced-motion: reduce)";
 
 export default function GardenWalk({ lang, children }: { lang: Lang; children: ReactNode }) {
   const a = aboutText(lang);
   const section = useRef<HTMLElement>(null);
-  const scene = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const words = useRef<(HTMLButtonElement | null)[]>([]);
   const timer = useRef<number | undefined>(undefined);
-  const [lit, setLit] = useState(0);
-  const [focused, setFocused] = useState<number | null>(null);
-  const [hovered, setHovered] = useState<number | null>(null);
+  const [step, setStep] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [shining, setShining] = useState(false);
-  const step = spots.filter((_, i) => lit & (1 << i)).length;
   const active = open === null ? null : CRITERIA[open];
-  const progress = step / spots.length;
-  const scale = 1 + .68 * progress;
-  const nearest = spots.find((_, i) => !(lit & (1 << i)))?.[1] ?? 0;
-  const held = focused ?? hovered;
-  const heldY = held === null ? 0 : spots[held][1];
-  // Keep the next unlit word and the word being explored in the frame.
-  const centerY = Math.max(400 - 61 * progress, Math.max(nearest, heldY) - 365 / scale);
   const camera = {
-    "--zoom": scale,
-    "--pan-x": `${-102 * progress * scale / 12}%`,
-    "--pan-phone": `${-59 * progress * scale / 12}%`,
-    "--pan-y": `${(400 - centerY) * scale / 8}%`,
+    "--s": zoom[step],
+    "--tx": .5 - zoom[step] / 2,
+    "--ty": aim[step] - zoom[step] * 490 / 900,
   } as CSSProperties;
 
-  function light(index: number) {
-    setLit((previous) => previous | (1 << index));
+  function walk(index: number) {
+    setStep((current) => current === index ? index + 1 : current);
+  }
+
+  // Back to the far view: the words dim again and focus waits at the top of the garden.
+  function walkBack() {
+    setOpen(null);
+    setStep(0);
+    section.current?.focus({ preventScroll: true });
   }
 
   function close() {
-    if (open !== null) {
-      words.current[open]?.focus({ preventScroll: true });
-      setFocused(open);
-    }
+    const words = section.current?.querySelectorAll<HTMLButtonElement>(`[data-word="${open}"]`) ?? [];
+    Array.from(words).find((word) => word.offsetParent !== null)?.focus({ preventScroll: true });
     setOpen(null);
   }
 
   useEffect(() => {
-    const root = section.current;
-    const frame = scene.current;
-    if (!root || !frame) return;
+    // Visitors who ask for less motion get the whole path lit at once.
     const motion = window.matchMedia(motionQuery);
-    let raf = 0;
-    function update() {
-      raf = 0;
-      if (!root || !frame || motion.matches) return;
-      const { top, height } = root.getBoundingClientRect();
-      const travel = height - frame.offsetHeight;
-      if (travel <= 0 || top >= 0) return;
-      // Leave space for the invitation to arrive before the sticky scene scrolls away.
-      const count = Math.min(spots.length, Math.floor((-top / travel) * 7.5));
-      if (count) setLit((previous) => previous | ((1 << count) - 1));
-    }
-    function schedule() {
-      if (!raf) raf = window.requestAnimationFrame(update);
-    }
-    schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    motion.addEventListener("change", schedule);
+    const settle = () => { if (motion.matches) setStep(spots.length); };
+    settle();
+    motion.addEventListener("change", settle);
     return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      motion.removeEventListener("change", schedule);
-      window.cancelAnimationFrame(raf);
+      motion.removeEventListener("change", settle);
       window.clearTimeout(timer.current);
     };
   }, []);
@@ -106,35 +77,59 @@ export default function GardenWalk({ lang, children }: { lang: Lang; children: R
     }
   }
 
+  function toggle(index: number) {
+    setOpen(open === index ? null : index);
+  }
+
   return (
-    <section ref={section} className="garden-walk" aria-label={a.gardenLabel}
+    <section ref={section} className="garden-walk" aria-label={a.gardenLabel} tabIndex={-1}
       onKeyDown={(event) => { if (event.key === "Escape" && open !== null) close(); }}>
-      <div ref={scene} className="garden-scene" data-complete={lit === all} data-shining={shining}>
+      <div className="garden-scene" data-complete={step === spots.length} data-shining={shining}>
         <div className="garden-world" style={camera}>
           {children}
           {spots.map(([x, y, size], i) => {
             const c = CRITERIA[i];
+            const state = i < step ? "lit" : i === step ? "next" : "far";
             return (
-              <button key={c.k} ref={(node) => { words.current[i] = node; }} type="button" className="garden-word"
-                style={{ left: `${x / 12}%`, top: `${y / 8}%`, "--word-size": size } as CSSProperties}
-                data-lit={Boolean(lit & (1 << i))} aria-expanded={open === i} aria-controls={open === i ? "garden-explanation" : undefined}
+              <button key={c.k} type="button" className="garden-word" data-word={i} data-state={state}
+                style={{ left: `${x / 16}%`, top: `${y / 9}%`, "--size": size } as CSSProperties}
+                tabIndex={state === "far" ? -1 : undefined} aria-disabled={state === "far" || undefined}
+                aria-expanded={open === i} aria-controls={open === i ? "garden-explanation" : undefined}
                 onPointerMove={(event) => {
-                  if (event.pointerType !== "mouse") return;
-                  setHovered(i);
-                  light(i);
+                  // Only a real pointer movement walks, not the path sliding under a resting pointer.
+                  if (event.pointerType !== "touch" && (event.movementX || event.movementY)) walk(i);
                 }}
-                onPointerLeave={() => setHovered((previous) => previous === i ? null : previous)}
-                onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setFocused(i); light(i); }}
-                onBlur={() => setFocused(null)} onClick={() => { light(i); setOpen(open === i ? null : i); }}>
+                onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) walk(i); }}
+                onClick={() => {
+                  if (state === "far") return;
+                  walk(i);
+                  toggle(i);
+                }}>
                 <span>{c[lang]}</span>
               </button>
             );
           })}
         </div>
-        <p className="garden-hint">{a.gardenHint}</p>
+        <p className="garden-hint">
+          <span className="garden-hint-pointer">{a.gardenHint}</span>
+          <span className="garden-hint-touch">{a.gardenHintTouch}</span>
+        </p>
+        <ul className="garden-list" role="list">
+          {CRITERIA.map((c, i) => (
+            <li key={c.k} style={{ "--n": i } as CSSProperties}>
+              <button type="button" className="garden-chip" data-word={i} aria-expanded={open === i}
+                aria-controls={open === i ? "garden-explanation" : undefined} onClick={() => toggle(i)}>
+                <span>{c[lang]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
         <div className="garden-invitation">
           <button type="button" className="garden-more" aria-disabled={shining || undefined} onClick={visitAbout}>
             <span aria-hidden="true">✦</span> {a.gardenMore} <span aria-hidden="true">↓</span>
+          </button>
+          <button type="button" className="garden-back" onClick={walkBack}>
+            <span aria-hidden="true">↩</span> {a.gardenBack}
           </button>
           <svg className="garden-petals" aria-hidden="true" width="1" height="1" focusable="false">
             {Array.from({ length: 10 }, (_, i) => <use key={i} href={i % 2 ? "#garden-mali" : "#garden-lanthom"} width={16 + i % 4 * 3} height={16 + i % 4 * 3}

@@ -12,8 +12,10 @@ const en = {
   title: "Say what is wrong. Show how to fix it.",
   lede: "B.E. 2600 is about 30 years away. Long enough to change big things, close enough to live in.",
   gardenLabel: "Thai garden walk: six scoring criteria",
-  gardenHint: "Scroll or light the words to walk to the sala.",
+  gardenHint: "Move your pointer along the glowing words to walk to the town hall.",
+  gardenHintTouch: "Tap a word to see what the judge looks for.",
   gardenMore: "Want to know more about us?",
+  gardenBack: "Walk back to the start",
   gardenClose: "Close explanation",
   pillars: {
     impact: "The judge looks for a clear change in daily life and an explanation of who benefits.",
@@ -66,8 +68,10 @@ const th: typeof en = {
   title: "บอกว่าอะไรคือปัญหา แล้วแสดงว่าจะแก้อย่างไร",
   lede: "พ.ศ. 2600 อยู่ห่างออกไปราว 30 ปี นานพอจะเปลี่ยนเรื่องใหญ่ และใกล้พอที่เราจะได้อยู่เห็น",
   gardenLabel: "เดินชมสวนไทย: เกณฑ์การให้คะแนนทั้งหกข้อ",
-  gardenHint: "เลื่อนหน้าจอหรือจุดแสงที่คำบนทางเดินเพื่อไปยังศาลา",
+  gardenHint: "เลื่อนเมาส์ไปตามคำที่เรืองแสงเพื่อเดินไปยังศาลากลาง",
+  gardenHintTouch: "แตะที่คำเพื่อดูว่าผู้ให้คะแนนพิจารณาอะไร",
   gardenMore: "อยากรู้จักเรามากขึ้นไหม",
+  gardenBack: "เดินกลับไปจุดเริ่มต้น",
   gardenClose: "ปิดคำอธิบาย",
   pillars: {
     impact: "ผู้ให้คะแนนดูว่าข้อเสนอจะทำให้ชีวิตประจำวันดีขึ้นอย่างไร และใครจะได้ประโยชน์",
