@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dict, label, MAP, REGIONS, RKEY, type Lang } from "@/lib/content";
+import { dict, label, REGIONS, type Lang } from "@/lib/content";
 import Map3D from "./Map3D";
 
 const regionHref = (region: string) => `/problems?region=${region}`;
@@ -19,24 +19,7 @@ export default function ThaiMap({ counts, lang }: { counts: Record<string, numbe
         regionNames={Object.fromEntries(REGIONS.map(([key]) => [key, label(REGIONS, key, lang)]))}
         hrefs={Object.fromEntries(REGIONS.map(([key]) => [key, regionHref(key)]))}
         labels={{ hint: t.mapHint, show: t.mapShow, aria: t.mapAria }}
-      >
-        <svg className="map" viewBox="0 0 172 304" role="img" aria-label={lang === "th" ? "แผนที่ประเทศไทยตามภูมิภาค" : "Thailand by region"}>
-          {MAP.flatMap((row, y) =>
-            [...row].map((ch, x) => {
-              const r = RKEY[ch];
-              if (!r) return null;
-              const n = counts[r] ?? 0;
-              return (
-                <a key={`${x}-${y}`} href={regionHref(r)} tabIndex={-1}>
-                  <circle className={`dot${n ? " has" : ""}`} cx={x * 12 + 8} cy={y * 12 + 8} r={ch === "B" ? 5 : 4.2} opacity={n ? Math.min(1, 0.45 + n * 0.14) : 1}>
-                    <title>{`${label(REGIONS, r, lang)}: ${n}`}</title>
-                  </circle>
-                </a>
-              );
-            }),
-          )}
-        </svg>
-      </Map3D>
+      />
       <div className="chips">
         {REGIONS.map(([key]) => (
           <Link key={key} className="chip" href={regionHref(key)}>

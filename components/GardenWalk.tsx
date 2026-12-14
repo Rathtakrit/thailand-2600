@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { aboutText } from "@/lib/about";
 import { CRITERIA, type Lang } from "@/lib/content";
+import GardenMural from "./GardenMural";
 
 // Spots on GardenMural's path (x, y and letter size in its 1600 × 900 frame), from the near end to the town hall.
 const spots = [[819, 780, 30], [836, 668, 24], [838, 597, 19.2], [822, 551, 15.4], [792, 522, 12.3], [797, 503, 9.8]] as const;
@@ -11,7 +12,7 @@ const zoom = [1, 1.35, 1.75, 2.25, 2.85, 3.5, 4.2];
 const aim = [490 / 900, .56, .58, .61, .65, .7, .8];
 const motionQuery = "(prefers-reduced-motion: reduce)";
 
-export default function GardenWalk({ lang, children }: { lang: Lang; children: ReactNode }) {
+export default function GardenWalk({ lang }: { lang: Lang }) {
   const a = aboutText(lang);
   const section = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -86,7 +87,7 @@ export default function GardenWalk({ lang, children }: { lang: Lang; children: R
       onKeyDown={(event) => { if (event.key === "Escape" && open !== null) close(); }}>
       <div className="garden-scene" data-complete={step === spots.length} data-shining={shining}>
         <div className="garden-world" style={camera}>
-          {children}
+          <GardenMural />
           {spots.map(([x, y, size], i) => {
             const c = CRITERIA[i];
             const state = i < step ? "lit" : i === step ? "next" : "far";
