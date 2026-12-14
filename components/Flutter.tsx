@@ -6,6 +6,8 @@ type Spark = { x: number; y: number; vx: number; vy: number; life: number; size:
 type Fly = { x: number; y: number; ox: number; oy: number; phase: number; colour: string; size: number };
 
 const GLITTER = ["#f7c948", "#ff9cc0", "#9fe0cb", "#ffffff", "#ffd9e6"];
+const MIN_FRAME_MS = 26;
+const DIRTY_PAD = 28;
 
 /**
  * Butterflies that follow the pointer and a trail of glitter behind it.
@@ -21,6 +23,7 @@ export default function Flutter() {
     if (!canvas || !ctx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     let w = 0, h = 0, frame = 0, last = 0;
+    const dirty = { minX: 0, minY: 0, maxX: 0, maxY: 0, has: false, full: true };
     const target = { x: window.innerWidth * 0.7, y: window.innerHeight * 0.35 };
     const sparks: Spark[] = [];
     const flies: Fly[] = [
@@ -30,18 +33,19 @@ export default function Flutter() {
     ];
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dirty.full = true;
     };
     const move = (e: PointerEvent) => {
       const far = Math.hypot(e.clientX - target.x, e.clientY - target.y);
       target.x = e.clientX;
       target.y = e.clientY;
-      for (let i = 0; i < Math.min(4, 1 + far / 14) && sparks.length < 160; i++) {
+      for (let i = 0; i < Math.min(2, 1 + far / 24) && sparks.length < 60; i++) {
         sparks.push({
           x: target.x + (Math.random() - 0.5) * 16, y: target.y + (Math.random() - 0.5) * 16,
           vx: (Math.random() - 0.5) * 0.8, vy: 0.2 + Math.random() * 0.9,
@@ -92,16 +96,41 @@ export default function Flutter() {
     const tick = (t: number) => {
       frame = 0;
       if (document.hidden) return;
-      const dt = last ? Math.min(40, t - last) / 16.7 : 1;
+      if (last && t - last < MIN_FRAME_MS) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = last ? Math.min(50, t - last) / 16.7 : 1;
       last = t;
-      ctx.clearRect(0, 0, w, h);
+      if (dirty.full) {
+        ctx.clearRect(0, 0, w, h);
+        dirty.full = false;
+      } else if (dirty.has) {
+        const x0 = Math.max(0, Math.floor(dirty.minX - DIRTY_PAD));
+        const y0 = Math.max(0, Math.floor(dirty.minY - DIRTY_PAD));
+        const x1 = Math.min(w, Math.ceil(dirty.maxX + DIRTY_PAD));
+        const y1 = Math.min(h, Math.ceil(dirty.maxY + DIRTY_PAD));
+        if (x1 > x0 && y1 > y0) ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+      }
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const track = (x: number, y: number) => {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      };
+
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.life -= 0.016 * dt;
         if (s.life <= 0) sparks.splice(i, 1);
-        else star(s);
+        else {
+          star(s);
+          track(s.x, s.y);
+        }
       }
       ctx.globalAlpha = 1;
       for (const f of flies) {
@@ -110,6 +139,14 @@ export default function Flutter() {
         f.x += dx;
         f.y += (target.y + f.oy + wobbleY - f.y) * 0.045 * dt;
         butterfly(f, t, dx);
+        track(f.x, f.y);
+      }
+      dirty.has = minX <= maxX;
+      if (dirty.has) {
+        dirty.minX = minX;
+        dirty.minY = minY;
+        dirty.maxX = maxX;
+        dirty.maxY = maxY;
       }
       frame = requestAnimationFrame(tick);
     };

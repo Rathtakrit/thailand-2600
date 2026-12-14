@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { sendFeedback } from "@/app/actions";
 import Flutter from "@/components/Flutter";
-import GardenMural from "@/components/GardenMural";
 import GardenWalk from "@/components/GardenWalk";
 import SubmitButton from "@/components/SubmitButton";
 import { aboutText, CONTACTS } from "@/lib/about";
@@ -69,7 +68,7 @@ async function FeedbackBox({ searchParams, lang }: { searchParams: Promise<{ fee
       <summary className="btn"><span aria-hidden="true">✉</span> {a.feedback}</summary>
       {status && <p className="small" role="status">{status}</p>}
       {!userId ? (
-        <Link className="btn fb-send" href="/signin?next=%2Fabout">{a.feedbackSignIn}</Link>
+        <Link className="btn fb-send" href="/signin?next=%2Fabout" prefetch={false}>{a.feedbackSignIn}</Link>
       ) : feedback !== "sent" && (
         <form className="form" action={sendFeedback}>
           <div className="field">
@@ -90,7 +89,7 @@ export default async function About({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="pav">
       <Flutter />
-      <GardenWalk lang={lang}><GardenMural /></GardenWalk>
+      <GardenWalk lang={lang} />
       <div className="wrap page about">
         <header className="abouthead" id="about-thailand" tabIndex={-1}>
           <p className="eyebrow">{a.eyebrow}</p>

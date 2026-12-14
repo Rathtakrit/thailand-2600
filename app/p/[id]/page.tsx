@@ -146,7 +146,7 @@ async function SolutionCount({ data }: { data: ReturnType<typeof getProblemSolut
 }
 
 function PitchButton({ signIn, t }: { signIn?: string; t: Dict }) {
-  return signIn ? <Link className="btn primary" href={signIn}>{t.pitchBtn}</Link> : <PitchLink>{t.pitchBtn}</PitchLink>;
+  return signIn ? <Link className="btn primary" href={signIn} prefetch={false}>{t.pitchBtn}</Link> : <PitchLink>{t.pitchBtn}</PitchLink>;
 }
 
 async function Solutions({ problemId, context, ai, showOrig, newest, signIn, data }: {
@@ -294,7 +294,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                         <input type="text" name="body" maxLength={600} required aria-label={t.cPh} placeholder={t.cPh} />
                         <SubmitButton className="btn">{t.cSend}</SubmitButton>
                       </form>
-                    ) : <Link className="link small" href={signIn}>{t.commentSignIn}</Link>}
+                    ) : <Link className="link small" href={signIn} prefetch={false}>{t.commentSignIn}</Link>}
                   </div>
                 </details>
                 {userId ? (

@@ -34,7 +34,7 @@ export default async function Home() {
             <blockquote className="quote">{t.quote}</blockquote>
             <div className="heroact">
               <Link className="btn primary" href="/problems" prefetch={true}>{t.browse}</Link>
-              <Link className="btn ghost" href="/new"><span aria-hidden="true">+ </span>{t.propose}</Link>
+              <Link className="btn ghost" href="/new" prefetch={false}><span aria-hidden="true">+ </span>{t.propose}</Link>
             </div>
             <Suspense fallback={null}>
               {stats.then(({ problems, solutions }) => (

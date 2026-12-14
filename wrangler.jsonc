@@ -40,8 +40,8 @@
       "binding": "HYPERDRIVE",
       "id": "4573c80174094b739d3940ea8e17dcc4",
       // Only for wrangler's local runtime, which the Cloudflare build starts and which refuses a
-      // Hyperdrive binding without one. No password; the live site never uses it.
-      "localConnectionString": "postgres://postgres@localhost:5432/postgres"
+      // Hyperdrive binding without one. Dummy local-only value; the live site never uses it.
+      "localConnectionString": "postgres://postgres:postgres@localhost:5432/postgres"
     }
   ],
   "images": {

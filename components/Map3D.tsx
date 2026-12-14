@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { MAP, RKEY } from "@/lib/content";
 import { GRID, PROVINCES } from "@/lib/provinces";
 
 type Props = {
@@ -12,8 +13,6 @@ type Props = {
   regionNames: Record<string, string>;
   hrefs: Record<string, string>;
   labels: { hint: string; show: string; aria: string };
-  /** Shown until the 3D map is ready, and kept if this device cannot draw 3D. */
-  children: React.ReactNode;
 };
 
 type Apply = (counts: Record<string, number>, picked: number | null) => void;
@@ -24,7 +23,7 @@ type Apply = (counts: Record<string, number>, picked: number | null) => void;
  * Tapping a tile shows the province's name and a link to its region.
  * The browser loads the 3D code when the map enters the viewport.
  */
-export default function Map3D({ counts, thai, regionNames, hrefs, labels, children }: Props) {
+export default function Map3D({ counts, thai, regionNames, hrefs, labels }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const live = useRef<Apply | null>(null);
   const [ready, setReady] = useState(false);
@@ -297,7 +296,24 @@ export default function Map3D({ counts, thai, regionNames, hrefs, labels, childr
   return (
     <div className="map3dwrap">
       <div className="map3d" ref={box} role={ready ? "img" : undefined} aria-label={ready ? labels.aria : undefined}>
-        {ready ? null : children}
+        {ready ? null : (
+          <svg className="map" viewBox="0 0 172 304" role="img" aria-label={thai ? "แผนที่ประเทศไทยตามภูมิภาค" : "Thailand by region"}>
+            {MAP.flatMap((row, y) =>
+              [...row].map((ch, x) => {
+                const r = RKEY[ch];
+                if (!r) return null;
+                const n = counts[r] ?? 0;
+                return (
+                  <a key={`${x}-${y}`} href={hrefs[r]} tabIndex={-1}>
+                    <circle className={`dot${n ? " has" : ""}`} cx={x * 12 + 8} cy={y * 12 + 8} r={ch === "B" ? 5 : 4.2} opacity={n ? Math.min(1, 0.45 + n * 0.14) : 1}>
+                      <title>{`${regionNames[r]}: ${n}`}</title>
+                    </circle>
+                  </a>
+                );
+              }),
+            )}
+          </svg>
+        )}
       </div>
       <p className="mapnote small" aria-live="polite">
         {prov ? (

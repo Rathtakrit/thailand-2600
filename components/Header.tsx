@@ -49,7 +49,7 @@ export default async function Header() {
                 </details>
               </>
             ) : <SignInLink label={t.signIn} />}
-            <Link className="btn primary top-propose" href="/new"><span aria-hidden="true">+ </span>{t.propose}</Link>
+            <Link className="btn primary top-propose" href="/new" prefetch={false}><span aria-hidden="true">+ </span>{t.propose}</Link>
           </div>
         </div>
       </header>
