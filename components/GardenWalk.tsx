@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { aboutText } from "@/lib/about";
 import { CRITERIA, type Lang } from "@/lib/content";
-import GardenMural from "./GardenMural";
+import GardenMural, { LANTERNS } from "./GardenMural";
 
 // Spots on GardenMural's path (x, y and letter size in its 1600 × 900 frame), from the near end to the town hall.
 const spots = [[819, 780, 30], [836, 668, 24], [838, 597, 19.2], [822, 551, 15.4], [792, 522, 12.3], [797, 503, 9.8]] as const;
@@ -20,6 +20,7 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
   const [step, setStep] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [shining, setShining] = useState(false);
+  const [paused, setPaused] = useState(false);
   const active = open === null ? null : CRITERIA[open];
   const camera = {
     "--s": zoom[step],
@@ -50,8 +51,24 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
     const settle = () => { if (motion.matches) setStep(spots.length); };
     settle();
     motion.addEventListener("change", settle);
+
+    let inView = true;
+    const syncPause = () => setPaused(!inView || document.hidden);
+    const node = section.current;
+    const observer = node && typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => {
+          inView = entry.isIntersecting;
+          syncPause();
+        })
+      : null;
+    if (node) observer?.observe(node);
+    document.addEventListener("visibilitychange", syncPause);
+    syncPause();
+
     return () => {
       motion.removeEventListener("change", settle);
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncPause);
       window.clearTimeout(timer.current);
     };
   }, []);
@@ -85,9 +102,26 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
   return (
     <section ref={section} className="garden-walk" aria-label={a.gardenLabel} tabIndex={-1}
       onKeyDown={(event) => { if (event.key === "Escape" && open !== null) close(); }}>
-      <div className="garden-scene" data-complete={step === spots.length} data-shining={shining}>
+      <div className="garden-scene" data-complete={step === spots.length} data-shining={shining} data-paused={paused || undefined}>
         <div className="garden-world" style={camera}>
           <GardenMural />
+          <div className="garden-lanterns" aria-hidden="true">
+            {LANTERNS.map(([x, y, s, color], i) => (
+              <span
+                key={i}
+                className="garden-lantern"
+                style={{
+                  left: `${x / 16}%`,
+                  top: `${y / 9}%`,
+                  "--lsize": `${(s / 1600) * 100}cqw`,
+                  "--lcolor": color,
+                  "--drift": `${i % 2 ? 1.2 : -1.3}cqw`,
+                  "--duration": `${12 + (i % 5) * 2}s`,
+                  "--delay": `${-i * 3}s`,
+                } as CSSProperties}
+              />
+            ))}
+          </div>
           {spots.map(([x, y, size], i) => {
             const c = CRITERIA[i];
             const state = i < step ? "lit" : i === step ? "next" : "far";

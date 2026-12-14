@@ -32,7 +32,7 @@ export default async function Header() {
               <input type="hidden" name="lang" value={nextLang} />
               <button className="toptext lang-toggle" type="submit" lang={nextLang}>{t.switchLang}</button>
             </form>
-            {moderator && <Link className="btn ghost desktop-account" href="/moderate">{t.modTab}</Link>}
+            {moderator && <Link className="btn ghost desktop-account" href="/moderate" prefetch={false}>{t.modTab}</Link>}
             {userId ? (
               <>
                 <div className="desktop-account">
@@ -44,7 +44,7 @@ export default async function Header() {
                   <div className="account-panel">
                     {userName && <b>{userName}</b>}
                     {signOut}
-                    {moderator && <Link className="toptext" href="/moderate">{t.modTab}</Link>}
+                    {moderator && <Link className="toptext" href="/moderate" prefetch={false}>{t.modTab}</Link>}
                   </div>
                 </details>
               </>

@@ -22,7 +22,7 @@ export default function ThaiMap({ counts, lang }: { counts: Record<string, numbe
       />
       <div className="chips">
         {REGIONS.map(([key]) => (
-          <Link key={key} className="chip" href={regionHref(key)}>
+          <Link key={key} className="chip" href={regionHref(key)} prefetch={false}>
             <span>{label(REGIONS, key, lang)}</span>
             <span className="num">{counts[key] ?? 0}</span>
           </Link>

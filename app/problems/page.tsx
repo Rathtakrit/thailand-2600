@@ -74,7 +74,7 @@ async function ProblemsList({ searchParams }: { searchParams: Promise<Record<str
       {rows.length ? (
         <div className="rows">
           {rows.map((p) => (
-            <Link key={p.id} className={`row topic-${p.cat}`} href={`/p/${p.id}`}>
+            <Link key={p.id} className={`row topic-${p.cat}`} href={`/p/${p.id}`} prefetch={false}>
               <TopicIcon cat={p.cat} size={56} />
               <div className="row-copy">
                 <span className="tag">{label(CATS, p.cat, lang)} · {label(REGIONS, p.region, lang)}</span>
@@ -106,7 +106,7 @@ async function ProblemsList({ searchParams }: { searchParams: Promise<Record<str
             <path d="M37 33V24M37 28Q24 28 24 18Q37 18 37 28M37 24Q37 14 49 14Q49 24 37 24M57 53H69M63 47V59" />
           </svg>
           <p>{filtered ? t.emptyF : t.noProblems}</p>
-          <Link className="btn" href={filtered ? "/problems" : "/new"}>{filtered ? t.clear : t.propose}</Link>
+          <Link className="btn" href={filtered ? "/problems" : "/new"} prefetch={false}>{filtered ? t.clear : t.propose}</Link>
         </div>
       )}
     </div>

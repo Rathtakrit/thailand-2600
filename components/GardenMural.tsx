@@ -35,12 +35,9 @@ const lanthomPetalSubpaths = (cx: number, cy: number, s = 1) =>
   }).join("");
 
 const ixoraSubpaths = (cx: number, cy: number, s = 1) =>
-  [[0, -7], [-6.2, -3.5], [6.2, -3.5], [0, 0], [-6.2, 3.5], [6.2, 3.5], [0, 7]].flatMap(([ox, oy]) =>
-    [45, 135, 225, 315].map((deg) => {
-      const [dx, dy] = rotPt(0, -1.7, deg);
-      return circleSubpath(cx + (ox + dx) * s, cy + (oy + dy) * s, 1.45 * s);
-    }),
-  ).join("");
+  [[0, -5.5], [-5.2, -2.7], [5.2, -2.7], [0, 0], [-5.2, 2.7], [5.2, 2.7], [0, 5.5]]
+    .map(([ox, oy]) => circleSubpath(cx + ox * s, cy + oy * s, 2.55 * s))
+    .join("");
 
 // The town hall shows its front and its right side: a point further back (bigger z) moves toward a
 // vanishing point off to the right. Its own units; 0 0 is the middle of the porch's bottom edge.
@@ -59,7 +56,7 @@ const sideDepth = (t: number) => ZF + t * (ZB - ZF);
 const lerp = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 const roofLeft = [-196, -196, ZF - 0.005], roofRight = [196, -196, ZF - 0.005], ridgeLeft = [-116, -246, ZR], ridgeRight = [116, -246, ZR];
 
-const lanterns = [
+export const LANTERNS = [
   [330, 230, 16, "#ffb55c"], [520, 150, 13, "#f27a9a"], [640, 300, 11, "#ffc56b"], [980, 250, 12, "#8fd9a0"],
   [1120, 130, 15, "#ff9a4d"], [1360, 290, 14, "#e86fb0"], [1470, 170, 11, "#8db8f5"], [430, 340, 10, "#ffd77a"],
   [690, 392, 7, "#ffb55c"], [742, 348, 6, "#e95f6a"], [868, 342, 8, "#ffc56b"], [950, 402, 6, "#8fd9a0"],
@@ -269,7 +266,6 @@ const GARDEN_MURAL_MARKUP = (() => {
     `<linearGradient id="garden-sky" x2="0" y2="1"><stop stop-color="var(--gw-sky)"/><stop offset="1" stop-color="var(--gw-horizon)"/></linearGradient>` +
     `<linearGradient id="garden-ground" x2="0" y2="1"><stop stop-color="var(--gw-meadow-light)"/><stop offset="1" stop-color="var(--gw-meadow)"/></linearGradient>` +
     `<radialGradient id="garden-moon-glow"><stop offset="0%" stop-color="#ffe7af" stop-opacity=".55"/><stop offset="100%" stop-color="#ffe7af" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="garden-lantern-glow"><stop offset="0%" stop-color="#fff4cc" stop-opacity=".75"/><stop offset="45%" stop-color="#ffcf6e" stop-opacity=".32"/><stop offset="100%" stop-color="#ffcf6e" stop-opacity="0"/></radialGradient>` +
     `<symbol id="garden-mali" viewBox="-12 -12 24 24"><path d="${fivePetalSubpaths(0, 0, 5.6, 4.6)}" fill="#fffaf0"/><circle r="2.8" fill="#f2c65b"/></symbol>` +
     `<symbol id="garden-lanthom" viewBox="-12 -12 24 24"><path d="${lanthomPetalSubpaths(0, 0)}" fill="#fff5de"/><circle r="3.4" fill="#f6c453"/></symbol>` +
     `<symbol id="garden-orchid" viewBox="-12 -12 24 24"><path d="${fivePetalSubpaths(0, 0, 5.6, 4.5)}" fill="var(--gw-orchid)"/><circle r="3.2" fill="#fbd0e4"/><circle r="1.4" fill="#ffe4a0"/></symbol>` +
@@ -350,16 +346,6 @@ const GARDEN_MURAL_MARKUP = (() => {
     return `<g><path d="${puff(x, y, 8, 6, 5)}" fill="var(--gw-leaf)"/>${i % 2 === 0 ? `<use class="garden-bloom" href="#garden-pea" x="${x - 2}" y="${y - 15}" width="17" height="17"/>` : ""}</g>`;
   }).join("");
 
-  const nightLanterns = lanterns.map(([x, y, s, color], i) =>
-    `<g transform="translate(${x} ${y}) scale(${r(s / 24)})">` +
-    `<g class="garden-lantern" style="--drift:${i % 2 ? 19 : -21}px;--duration:${12 + (i % 5) * 2}s;--delay:${-i * 3}s">` +
-    `<circle cy="-1" r="22" fill="url(#garden-lantern-glow)"/><circle cy="-1" r="15" fill="${color}" opacity=".22"/>` +
-    `<path d="M-10-12Q0-17 10-12L8 10Q0 14-8 10Z" fill="${color}"/>` +
-    `<path d="M-8 10Q0 14 8 10L6-2Q0 1-6-2Z" fill="#fff6c9" opacity=".75"/>` +
-    `<ellipse cy="10" rx="7.8" ry="2.5" fill="#ae704b"/>` +
-    `</g></g>`,
-  ).join("");
-
   const rainTreeCrowns = [[40, 120, 150], [200, 50, 160], [370, 120, 140], [100, 280, 130], [300, 270, 125], [480, 230, 92], [-10, 300, 110]]
     .map(([x, y, s], i) =>
       `<g><path d="${puff(x, y, s, s, Math.round(s / 13))}" fill="${i % 3 ? "var(--gw-leaf)" : "var(--gw-far-tree)"}"/><path d="${puff(x - s * 0.28, y - s * 0.3, s * 0.42, s * 0.42, 7)}" fill="var(--gw-leaf-light)" opacity=".5"/></g>`,
@@ -398,7 +384,6 @@ const GARDEN_MURAL_MARKUP = (() => {
     `<path d="M1180 652H1600M1180 678H1600" stroke="var(--gw-wood-light)" stroke-width="7" stroke-linecap="round"/>`,
     fencePosts,
     fenceVines,
-    `<g class="garden-night">${nightLanterns}</g>`,
     `<path fill="var(--gw-bark)" d="M140 900C170 800 180 660 166 540C140 470 100 420 62 386L74 372C112 404 156 446 186 474C190 420 196 360 200 300L222 302C218 360 214 420 214 462C260 420 310 380 356 342L364 356C318 392 262 440 240 520C246 660 262 800 330 900Z"/>`,
     rainTreeCrowns,
     rainTreeBlooms,

@@ -23,7 +23,7 @@ function Icon({ path }: { path: string }) {
 }
 
 function Back({ t }: { t: Dict }) {
-  return <Link className="back" href="/problems" prefetch={true}><Icon path="M15 6l-6 6 6 6" />{t.tabProblems}</Link>;
+  return <Link className="back" href="/problems"><Icon path="M15 6l-6 6 6 6" />{t.tabProblems}</Link>;
 }
 
 function VoteForm({ problemId, seenByMe, label: text }: { problemId: string; seenByMe: boolean; label: string }) {
@@ -60,7 +60,7 @@ function Remove({ kind, rid, label: text }: { kind: string; rid: string; label: 
 /** Translate button, or the show original / show translation toggle once a translation exists. */
 function TrControl({ kind, id, problemId, foreign, translated, showOrig, newest, canAsk, t }: { kind: string; id: string; problemId: string; foreign: boolean; translated: boolean; showOrig: boolean; newest: boolean; canAsk: boolean; t: Dict }) {
   if (!foreign) return null;
-  if (translated) return <Link className="link small" scroll={false} href={solutionUrl(problemId, !showOrig, newest)}>{showOrig ? t.showTr : t.showOrig}</Link>;
+  if (translated) return <Link className="link small" scroll={false} prefetch={false} href={solutionUrl(problemId, !showOrig, newest)}>{showOrig ? t.showTr : t.showOrig}</Link>;
   if (!canAsk) return null;
   return (
     <form action={translate} className="inline">
@@ -183,7 +183,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
         <div className="solutions-heading">
           <h2 id="solutions-title">{t.solsT} <span className="num muted">{sols.length}</span></h2>
           {sols.length > 1 && <div className="solution-sort" role="group" aria-label={t.sortLabel}>
-            {[false, true].map((isNew) => <Link key={String(isNew)} className="btn" scroll={false} aria-current={newest === isNew ? "true" : undefined} href={solutionUrl(problemId, showOrig, isNew)}>{isNew ? t.solsNew : t.solsTop}</Link>)}
+            {[false, true].map((isNew) => <Link key={String(isNew)} className="btn" scroll={false} prefetch={false} aria-current={newest === isNew ? "true" : undefined} href={solutionUrl(problemId, showOrig, isNew)}>{isNew ? t.solsNew : t.solsTop}</Link>)}
           </div>}
         </div>
         {sols.length === 0 && <div className="solutions-empty">

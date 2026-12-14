@@ -10,10 +10,25 @@ export default function TvJump() {
   useEffect(() => {
     const room = document.querySelector<SVGElement>(".intro .room");
     const target = document.getElementById("problems");
-    if (!room || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!room) return;
+    const intro = room.closest(".intro") ?? room;
+
+    let inView = true;
+    const syncPause = () => room.classList.toggle("paused", !inView || document.hidden);
+    const observer = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => {
+          inView = entry.isIntersecting;
+          syncPause();
+        })
+      : null;
+    observer?.observe(intro);
+    document.addEventListener("visibilitychange", syncPause);
+    syncPause();
+
     let timer = 0;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const go = (e: Event) => {
-      if (!(e.target as Element).closest(".rm-tvlink")) return;
+      if (reduced || !target || !(e.target as Element).closest(".rm-tvlink")) return;
       e.preventDefault();
       room.classList.add("zoom");
       window.clearTimeout(timer);
@@ -22,9 +37,11 @@ export default function TvJump() {
         room.classList.remove("zoom");
       }, 750);
     };
-    const intro = room.closest(".intro")!;
-    intro.addEventListener("click", go);
+    if (!reduced && target) intro.addEventListener("click", go);
+
     return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncPause);
       window.clearTimeout(timer);
       intro.removeEventListener("click", go);
     };

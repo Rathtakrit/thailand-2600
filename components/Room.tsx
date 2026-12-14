@@ -33,15 +33,19 @@ const ROOM_CABINET = [
 ].join("");
 
 const ROOM_SCREEN = (() => {
-  const towers = TOWERS.map(([x, top, w, c], i) =>
-    `<g>` +
-    `<rect class="rm-tower ${c}" x="${x}" y="${top}" width="${w}" height="${118 - top}" rx="3"/>` +
-    `<ellipse class="rm-green" cx="${x + w / 2}" cy="${top}" rx="${w / 2 + 1}" ry="4.5"/>` +
-    `<rect class="rm-lit l${i % 3}" x="${x + 4}" y="${top + 12}" width="4" height="5" rx="1"/>` +
-    `<rect class="rm-lit l${(i + 1) % 3}" x="${x + w - 8}" y="${top + 24}" width="4" height="5" rx="1"/>` +
-    `<rect class="rm-lit l${(i + 2) % 3}" x="${x + 4}" y="${top + 36}" width="4" height="5" rx="1"/>` +
-    `</g>`,
-  ).join("");
+  const litPaths = ["", "", ""];
+  const towers = TOWERS.map(([x, top, w, c], i) => {
+    litPaths[i % 3] += `M${x + 4} ${top + 12}h4v5h-4Z`;
+    litPaths[(i + 1) % 3] += `M${x + w - 8} ${top + 24}h4v5h-4Z`;
+    litPaths[(i + 2) % 3] += `M${x + 4} ${top + 36}h4v5h-4Z`;
+    return (
+      `<g>` +
+      `<rect class="rm-tower ${c}" x="${x}" y="${top}" width="${w}" height="${118 - top}" rx="3"/>` +
+      `<ellipse class="rm-green" cx="${x + w / 2}" cy="${top}" rx="${w / 2 + 1}" ry="4.5"/>` +
+      `</g>`
+    );
+  }).join("");
+  const lit = litPaths.map((d, group) => `<path class="rm-lit l${group}" d="${d}"/>`).join("");
   const parkDots = [14, 40, 74, 104, 132, 170, 196, 226]
     .map((x) => `<circle class="rm-green" cx="${x}" cy="112" r="6"/>`).join("");
   return (
@@ -51,6 +55,7 @@ const ROOM_SCREEN = (() => {
     `<g class="rm-cloud c1"><ellipse cx="0" cy="24" rx="20" ry="6"/><ellipse cx="12" cy="19" rx="12" ry="6"/></g>` +
     `<g class="rm-cloud c2"><ellipse cx="0" cy="46" rx="16" ry="5"/><ellipse cx="-9" cy="42" rx="10" ry="5"/></g>` +
     towers +
+    lit +
     `<path class="rm-gold" d="M48 118 V100 C48 90 52 88 52 80 L54 52 L56 80 C56 88 60 90 60 100 V118Z"/>` +
     `<path class="rm-mast" d="M226 118 V64 M206 118 V78"/>` +
     `<g class="rm-spin t1"><path d="M226 64 V48 M226 64 L240 72 M226 64 L212 72"/></g>` +
