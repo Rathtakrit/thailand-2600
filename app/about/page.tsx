@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { sendFeedback } from "@/app/actions";
 import Flutter from "@/components/Flutter";
-import Pavilion3D from "@/components/Pavilion3D";
+import GardenMural from "@/components/GardenMural";
+import GardenWalk from "@/components/GardenWalk";
 import SubmitButton from "@/components/SubmitButton";
 import { aboutText, CONTACTS } from "@/lib/about";
 import type { Lang } from "@/lib/content";
@@ -89,9 +90,9 @@ export default async function About({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="pav">
       <Flutter />
+      <GardenWalk lang={lang}><GardenMural /></GardenWalk>
       <div className="wrap page about">
-        <header className="abouthead">
-          <Pavilion3D lang={lang} />
+        <header className="abouthead" id="about-thailand" tabIndex={-1}>
           <p className="eyebrow">{a.eyebrow}</p>
           <h1>{a.title}</h1>
           <p className="aboutlede">{a.lede}</p>
