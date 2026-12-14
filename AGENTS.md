@@ -1,22 +1,22 @@
 # Thailand 2026 rules
 
 A website where people post predictions about Thailand's future, post problems they see, and reply with solutions.
-A first version of the app now lives in this repo (see `README.md`). The choices made so far and their reasons
-are in `docs/briefs/2026-11-first-build.md`; new decisions go in `docs/briefs/` too.
+Live code, `drizzle/`, `git`, worktrees, and GitHub Issues/PRs are the source of truth (older background briefs live in `docs/briefs/`).
 
 The people working on this are new to coding or not programmers, and use the project to learn. They design and
-decide; the AI plans, explains, builds and checks. Claude Code is the main tool. This file is the one rules file;
-`CLAUDE.md` only points here.
+decide; the AI plans, explains, builds and checks. This file is the one rules file; `CLAUDE.md` only points here.
+
+## Source of truth and repo hygiene
+- **Source of truth:** live `src/`, `drizzle/`, `git`, worktrees, and GitHub Issues/PRs. Verify state from them rather than prose docs.
+- Put tasks, build plans, and checklists in GitHub Issues and PRs; put disposable worker briefs, logs, and scratch in `.worker/` (git-ignored).
+- Do not commit new plans, audits, trackers, status logs, or handovers.
+- Do reversible code, test, and doc work without human-blocker checklists, asking only for the choices and gates below.
 
 ## Known so far
-- One of us has a Claude artifact (a page made on claude.ai) to use as the starting design. Ask for it to be pasted
-  or exported into the repo; don't rebuild it from scratch.
-- Runs on each person's computer (`npm run dev`) and on Cloudflare (see Preview). Hosting setup and its reasons:
-  `docs/briefs/2026-11-cloudflare-previews.md`.
+- Runs on each person's computer (`npm run dev`) and on Cloudflare (see Preview). Hosting setup and reasons: `docs/briefs/2026-11-cloudflare-previews.md`.
 
 ## Talking
 - Plain words, short. Explain any technical word in one line the first time it comes up in a session.
-- Plan first for anything bigger than a small fix, and wait for an OK.
 - No repeating the question, no announcing next steps, no closing recap.
 - Always say what to do and why, the risks, what wasn't checked, and which decisions are ours.
 - When you do something new (start the preview, commit, install a package), explain once what it does and why.
@@ -26,8 +26,7 @@ decide; the AI plans, explains, builds and checks. Claude Code is the main tool.
 ## Choices
 - Anything visitors see (look, wording, features, who can post): ask.
 - Architecture (framework, database, login, where data lives): give 2–3 options in a table with plain-words
-  trade-offs (cost, effort, how easy to change later, how well it moves to Cloudflare), recommend one, and let us
-  pick. Record the pick and the reason in the brief.
+  trade-offs (cost, effort, how easy to change later, how well it moves to Cloudflare), recommend one, and let us pick.
 - Small technical details: decide, and say what you picked in one line.
 
 ## Skills (`.claude/skills/`)
