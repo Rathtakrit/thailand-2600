@@ -23,6 +23,13 @@ function hostedUrl() {
 // (opennext.js.org/cloudflare/howtos/db).
 const hostedDb = cache(async (): Promise<DB> => {
   const pool = new Pool({ connectionString: hostedUrl(), maxUses: 1 });
+  // pg-cloudflare closes the workerd socket after each query (maxUses: 1) while its reader is
+  // still listening; handle that teardown noise so EventEmitter does not emit unhandledRejection.
+  pool.on("error", (err) => {
+    if (!err?.message?.includes("This socket has been closed")) {
+      console.error("Postgres pool error:", err);
+    }
+  });
   return drizzlePg({ client: pool, schema }) as unknown as DB;
 });
 
