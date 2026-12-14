@@ -12,13 +12,6 @@ const nextConfig: NextConfig = {
       permanent: false,
     }));
   },
-  cacheComponents: true,
-  partialPrefetching: true,
-  experimental: {
-    // Next.js multiplies this by 5 for zlib inflateSync maxOutputLength;
-    // the 100 MB default asks for 500 MiB, which exceeds Cloudflare workerd's 128 MiB cap.
-    maxPostponedStateSize: "10 MB",
-  },
   // Exclude the embedded local database (and its 20 MB package) from standalone/Cloudflare Worker bundles.
   serverExternalPackages: isCloudflareBuild ? ["pg"] : ["@electric-sql/pglite", "pg"],
   ...(isCloudflareBuild

@@ -23,5 +23,5 @@ export const getContext = cache(async () => {
   return { lang, t: dict(lang), userId: session?.user?.id ?? null, moderator: isModerator(session?.user?.id ?? null), userName: session?.user?.name ?? null, userImage: session?.user?.image ?? null };
 });
 
-export const fmtDate = (d: Date, lang: Lang) =>
-  d.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+export const fmtDate = (d: Date | string, lang: Lang) =>
+  (d instanceof Date ? d : new Date(d)).toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
