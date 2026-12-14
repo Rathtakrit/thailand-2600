@@ -12,9 +12,9 @@ import { getLang } from "@/lib/session";
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
 
 export default async function Home() {
+  const [lang, beYear] = await Promise.all([getLang(), currentBeYear()]);
   const stats = homeStats();
   const pitches = topPitches();
-  const [lang, beYear] = await Promise.all([getLang(), currentBeYear()]);
   const t = dict(lang);
 
   return (
@@ -33,7 +33,7 @@ export default async function Home() {
             <p className="lede">{t.lede}</p>
             <blockquote className="quote">{t.quote}</blockquote>
             <div className="heroact">
-              <Link className="btn primary" href="/problems" prefetch={true}>{t.browse}</Link>
+              <Link className="btn primary" href="/problems">{t.browse}</Link>
               <Link className="btn ghost" href="/new" prefetch={false}><span aria-hidden="true">+ </span>{t.propose}</Link>
             </div>
             <Suspense fallback={null}>
@@ -58,11 +58,11 @@ export default async function Home() {
           <section className="wrap top-pitches" aria-labelledby="top-pitches-heading">
             <div className="top-pitches-head">
               <h2 id="top-pitches-heading">{t.topPitchesTitle}</h2>
-              <Link href="/problems">{t.topPitchesAll}</Link>
+              <Link href="/problems" prefetch={false}>{t.topPitchesAll}</Link>
             </div>
             <div className="pitch-strip">
               {items.map((s, i) => (
-                <Link key={s.id} className="top-pitch" href={`/p/${s.problemId}#s-${s.id}`}>
+                <Link key={s.id} className="top-pitch" href={`/p/${s.problemId}#s-${s.id}`} prefetch={false}>
                   <div className="top-pitch-meta">
                     <b className="small">#{i + 1}</b>
                     <span className="score-ring num" style={{ backgroundImage: `conic-gradient(var(--primary) ${s.total / 60 * 100}%, var(--line) 0)` }}>

@@ -6,7 +6,8 @@ import { listVisuals } from "@/lib/queries";
 import { getLang } from "@/lib/session";
 
 export default async function Visuals() {
-  const [lang, items] = await Promise.all([getLang(), listVisuals()]);
+  const lang = await getLang();
+  const items = await listVisuals();
   const t = dict(lang);
   let modelCount = 0;
   let imageCount = 0;
@@ -24,12 +25,12 @@ export default async function Visuals() {
             <path d="m6 34 9-8 6 5 10-10 11 11" />
           </svg>
           <p className="muted">{t.visEmpty}</p>
-          <Link className="btn primary" href="/problems" prefetch={true}>{t.visPitch}</Link>
+          <Link className="btn primary" href="/problems">{t.visPitch}</Link>
         </div>
       ) : (
         <div className="gallery">
           {items.map((s) => (
-            <Link key={s.id} className="shot" href={`/p/${s.problemId}#s-${s.id}`}>
+            <Link key={s.id} className="shot" href={`/p/${s.problemId}#s-${s.id}`} prefetch={false}>
               {s.imageId ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading={++imageCount <= 4 ? "eager" : "lazy"} decoding="async" />

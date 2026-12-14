@@ -18,7 +18,7 @@ export default function TabBar({ home, problems, propose, visuals, about, label 
       {tabs.map(({ href, text, icon }) => {
         const add = href === "/new";
         return (
-          <Link key={href} href={href} prefetch={href === "/new" ? false : undefined} className={add ? "tab-add" : undefined} aria-label={add ? text : undefined} aria-current={active === href ? "page" : undefined}>
+          <Link key={href} href={href} prefetch={false} className={add ? "tab-add" : undefined} aria-label={add ? text : undefined} aria-current={active === href ? "page" : undefined}>
             <svg width={add ? 26 : 24} height={add ? 26 : 24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={add ? 2.6 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
             {!add && <span>{text}</span>}
           </Link>

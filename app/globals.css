@@ -197,7 +197,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .stats dd { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .mapbox { display: grid; grid-template-columns: minmax(0, 340px) max-content; gap: 18px; align-items: center; justify-content: center; }
 /* Home intro picture: a living room of today, the TV shows Thailand in 2600 */
-.intro { position: relative; height: min(86svh, 860px, 118vw); min-height: 380px; overflow: hidden; background: var(--bg); }
+.intro { position: relative; height: min(86svh, 860px, 118vw); min-height: 380px; overflow: hidden; contain: layout style paint; background: var(--bg); }
 .introhook { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100% - 32px); text-align: center; padding: 8px 18px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--ink); font-family: var(--display); font-weight: 600; font-size: clamp(0.95rem, 2.2vw, 1.25rem); }
 /* In the room the pointer is a remote control. Glitter on the TV is the sign that it can be clicked. */
 .intro, .rm-tvlink { cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2226%22 height=%2244%22 viewBox=%220 0 26 44%22%3E%3Crect x=%222%22 y=%221.5%22 width=%2222%22 height=%2241%22 rx=%227%22 fill=%22%232a2422%22 stroke=%22%23ffffff%22 stroke-width=%222%22/%3E%3Ccircle cx=%2213%22 cy=%229%22 r=%223.2%22 fill=%22%23ff4d5e%22/%3E%3Ccircle cx=%228.5%22 cy=%2218%22 r=%222%22 fill=%22%23ffd283%22/%3E%3Ccircle cx=%2217.5%22 cy=%2218%22 r=%222%22 fill=%22%23ffd283%22/%3E%3Ccircle cx=%228.5%22 cy=%2225%22 r=%222%22 fill=%22%23f6efe4%22/%3E%3Ccircle cx=%2217.5%22 cy=%2225%22 r=%222%22 fill=%22%23f6efe4%22/%3E%3Crect x=%227%22 y=%2231%22 width=%2212%22 height=%226%22 rx=%223%22 fill=%22%2377c9c5%22/%3E%3C/svg%3E") 13 2, pointer; }
@@ -205,7 +205,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .rm-glitter { opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 .rm-tvlink:hover .rm-glitter, .rm-tvlink:focus-visible .rm-glitter { opacity: 1; }
 @media (hover: none) { .rm-glitter { opacity: 1; } }
-.rm-spark { fill: #ffe88b; animation: rm-twinkle 1.4s ease-in-out infinite; } .rm-spark.b { fill: #ffffff; animation-delay: -0.45s; } .rm-spark.c { fill: #ff9cc0; animation-delay: -0.9s; }
+.rm-spark { fill: #ffe88b; } .rm-spark.b { fill: #ffffff; animation-delay: -0.45s; } .rm-spark.c { fill: #ff9cc0; animation-delay: -0.9s; }
+.rm-tvlink:hover .rm-spark, .rm-tvlink:focus-visible .rm-spark { animation: rm-twinkle 1.4s ease-in-out infinite; }
+@media (hover: none) { .rm-spark { animation: rm-twinkle 1.4s ease-in-out infinite; } }
 @keyframes rm-twinkle { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
 .room.zoom { transform: scale(4.2); transition: transform 0.75s cubic-bezier(0.6, 0, 0.9, 0.4); }
 .room { width: 100%; height: 100%; display: block; transform-origin: 50% 42%;
@@ -267,6 +269,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @keyframes rm-boat { from { transform: translateX(250px); } to { transform: translateX(-50px); } }
 @keyframes rm-shine { 0%, 70% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(340px) skewX(-18deg); } }
 @keyframes rm-wag { 50% { transform: rotate(-18deg); } }
+.room.paused * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .room * { animation: none !important; } }
 /* The 3D province map. Block colours per region: day from the warm chart, night from the night-sky chart. */
 .map3dwrap { width: min(100%, 340px); }
@@ -828,19 +831,31 @@ textarea { min-height: 150px; resize: vertical; }
   transition: transform 1.1s cubic-bezier(.3, .1, .25, 1);
 }
 .garden-mural { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.garden-night { display: none; }
+.garden-night, .garden-lanterns { display: none; }
+.garden-lanterns { position: absolute; inset: 0; pointer-events: none; }
+.garden-lantern {
+  position: absolute; width: var(--lsize); height: calc(var(--lsize) * 1.15); translate: -50% -50%;
+  border-radius: 42% 42% 28% 28% / 25% 25% 55% 55%;
+  background: linear-gradient(to bottom, var(--lcolor) 35%, #fff6c9 100%);
+  box-shadow: inset 0 -0.14em 0 #ae704b;
+}
+.garden-lantern::before {
+  content: ""; position: absolute; inset: -95%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, #fff4ccbf 0%, color-mix(in srgb, var(--lcolor) 42%, transparent) 45%, transparent 72%);
+}
 @media (prefers-color-scheme: dark) {
   .garden-night { display: inline; }
+  .garden-lanterns { display: block; }
   .garden-day { display: none; }
-}
-.garden-lantern {
-  will-change: transform, opacity;
-  animation: garden-drift var(--duration) var(--delay) linear infinite;
+  .garden-lantern {
+    will-change: transform, opacity;
+    animation: garden-drift var(--duration) var(--delay) linear infinite;
+  }
 }
 @keyframes garden-drift {
-  0% { opacity: 0; transform: translateY(28px) rotate(-6deg); }
+  0% { opacity: 0; transform: translate3d(0, 1.8cqw, 0) rotate(-6deg); }
   20%, 76% { opacity: .95; }
-  100% { opacity: 0; transform: translate(var(--drift), -83px) rotate(8deg); }
+  100% { opacity: 0; transform: translate3d(var(--drift), -5.2cqw, 0) rotate(8deg); }
 }
 /* The six criteria lie flat on the stones: a faint shadow until reached, then warm light. */
 .garden-word {
@@ -852,9 +867,13 @@ textarea { min-height: 150px; resize: vertical; }
 .garden-word span { display: block; padding: .1em .3em; transform: perspective(9em) rotateX(50deg); }
 .garden-word[data-state="far"] { pointer-events: none; }
 .garden-word[data-state="next"] {
-  z-index: 2; scale: 1.12; color: var(--gw-light);
+  z-index: 2; scale: 1.12; color: var(--gw-light); will-change: opacity;
   text-shadow: 0 0 .1em #fff, 0 0 .4em var(--gw-glow), 0 0 .85em var(--gw-glow), 0 .05em .06em var(--gw-shade);
   animation: garden-beckon 1.5s ease-in-out infinite alternate;
+}
+.garden-scene[data-paused="true"] .garden-lantern,
+.garden-scene[data-paused="true"] .garden-word {
+  animation-play-state: paused;
 }
 .garden-word[data-state="lit"], .garden-chip {
   color: var(--gw-light);

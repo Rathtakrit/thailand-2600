@@ -22,7 +22,9 @@ export default function Flutter() {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    let w = 0, h = 0, frame = 0, last = 0;
+    let w = 0, h = 0, frame = 0, last = 0, lastActivity = 0;
+    const hasFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    let settled = !hasFinePointer;
     const dirty = { minX: 0, minY: 0, maxX: 0, maxY: 0, has: false, full: true };
     const target = { x: window.innerWidth * 0.7, y: window.innerHeight * 0.35 };
     const sparks: Spark[] = [];
@@ -32,6 +34,11 @@ export default function Flutter() {
       { x: target.x, y: target.y, ox: 8, oy: 48, phase: 4, colour: "#ffd166", size: 8 },
     ];
 
+    const wake = () => {
+      settled = false;
+      if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
+    };
+
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       w = window.innerWidth;
@@ -40,11 +47,34 @@ export default function Flutter() {
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       dirty.full = true;
+      if (!settled) {
+        wake();
+      } else if (hasFinePointer) {
+        ctx.clearRect(0, 0, w, h);
+        dirty.full = false;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        ctx.globalAlpha = 1;
+        for (const f of flies) {
+          butterfly(f, 0, 0);
+          if (f.x < minX) minX = f.x;
+          if (f.y < minY) minY = f.y;
+          if (f.x > maxX) maxX = f.x;
+          if (f.y > maxY) maxY = f.y;
+        }
+        dirty.has = minX <= maxX;
+        if (dirty.has) {
+          dirty.minX = minX;
+          dirty.minY = minY;
+          dirty.maxX = maxX;
+          dirty.maxY = maxY;
+        }
+      }
     };
     const move = (e: PointerEvent) => {
       const far = Math.hypot(e.clientX - target.x, e.clientY - target.y);
       target.x = e.clientX;
       target.y = e.clientY;
+      lastActivity = performance.now();
       for (let i = 0; i < Math.min(2, 1 + far / 24) && sparks.length < 60; i++) {
         sparks.push({
           x: target.x + (Math.random() - 0.5) * 16, y: target.y + (Math.random() - 0.5) * 16,
@@ -52,6 +82,7 @@ export default function Flutter() {
           life: 1, size: 2 + Math.random() * 4, colour: GLITTER[Math.floor(Math.random() * GLITTER.length)],
         });
       }
+      wake();
     };
 
     const star = (s: Spark) => {
@@ -96,6 +127,7 @@ export default function Flutter() {
     const tick = (t: number) => {
       frame = 0;
       if (document.hidden) return;
+      if (lastActivity === 0) lastActivity = t;
       if (last && t - last < MIN_FRAME_MS) {
         frame = requestAnimationFrame(tick);
         return;
@@ -132,12 +164,28 @@ export default function Flutter() {
           track(s.x, s.y);
         }
       }
+
+      const idleMs = t - lastActivity;
+      const resting = sparks.length === 0 && idleMs > 2500;
+      const wobbleScale = resting ? Math.max(0, 1 - (idleMs - 2500) / 500) : 1;
+      let maxRestDist = 0;
+
       ctx.globalAlpha = 1;
       for (const f of flies) {
-        const wobbleX = Math.sin(t * 0.0013 + f.phase) * 18, wobbleY = Math.cos(t * 0.0017 + f.phase) * 14;
-        const dx = (target.x + f.ox + wobbleX - f.x) * 0.045 * dt;
+        const wobbleX = Math.sin(t * 0.0013 + f.phase) * 18 * wobbleScale;
+        const wobbleY = Math.cos(t * 0.0017 + f.phase) * 14 * wobbleScale;
+        const restX = target.x + f.ox, restY = target.y + f.oy;
+        const dx = (restX + wobbleX - f.x) * 0.045 * dt;
         f.x += dx;
-        f.y += (target.y + f.oy + wobbleY - f.y) * 0.045 * dt;
+        f.y += (restY + wobbleY - f.y) * 0.045 * dt;
+        if (resting && wobbleScale === 0) {
+          const dist = Math.hypot(restX - f.x, restY - f.y);
+          if (dist > maxRestDist) maxRestDist = dist;
+          if (dist < 1.5) {
+            f.x = restX;
+            f.y = restY;
+          }
+        }
         butterfly(f, t, dx);
         track(f.x, f.y);
       }
@@ -148,6 +196,11 @@ export default function Flutter() {
         dirty.maxX = maxX;
         dirty.maxY = maxY;
       }
+      if (resting && wobbleScale === 0 && maxRestDist < 1.5) {
+        last = 0;
+        settled = true;
+        return;
+      }
       frame = requestAnimationFrame(tick);
     };
 
@@ -156,7 +209,7 @@ export default function Flutter() {
         cancelAnimationFrame(frame);
         frame = 0;
         last = 0;
-      } else if (!frame) {
+      } else if (!settled && !frame) {
         frame = requestAnimationFrame(tick);
       }
     };
@@ -164,12 +217,14 @@ export default function Flutter() {
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", move, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
-    if (!document.hidden) frame = requestAnimationFrame(tick);
+    if (hasFinePointer && !document.hidden) wake();
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", move);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);

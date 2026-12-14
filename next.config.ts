@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const isCloudflareBuild = process.env.NEXT_PRIVATE_STANDALONE === "true";
+
 const nextConfig: NextConfig = {
   // Bookmarked filters used to live on Home.
   async redirects() {
@@ -10,10 +12,17 @@ const nextConfig: NextConfig = {
       permanent: false,
     }));
   },
-  cacheComponents: true,
-  partialPrefetching: true,
-  // The embedded local database and the Postgres driver must run as plain Node modules.
-  serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  // Exclude the embedded local database (and its 20 MB package) from standalone/Cloudflare Worker bundles.
+  serverExternalPackages: isCloudflareBuild ? ["pg"] : ["@electric-sql/pglite", "pg"],
+  ...(isCloudflareBuild
+    ? {
+        turbopack: {
+          resolveAlias: {
+            "@/lib/db/local": "./lib/db/local-stub.ts",
+          },
+        },
+      }
+    : {}),
 };
 
 export default nextConfig;
