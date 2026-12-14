@@ -17,6 +17,7 @@ Rule: when something breaks, find the cause before changing anything. Then fix i
 - Follow the path from the input to the failure. List every setting that could change the outcome: config,
   secrets, versions, time of day, which branch. Change one at a time.
 - Before guessing, check that each step of the path really does what you assume (e.g. that the request URL is right).
+- Reproduce flaky preview errors under concurrency and canceled requests, and verify which Worker hostname `wrangler tail` actually watches (production domain vs preview URL).
 
 ## 3. Try to disprove the guess
 - List 2–4 possible causes, most likely first.

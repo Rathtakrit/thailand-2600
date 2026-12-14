@@ -65,10 +65,12 @@ decide; the AI plans, explains, builds and checks. This file is the one rules fi
 - Choose a framework, database or host without asking (see Choices).
 - Install tools or create accounts without asking first.
 - Delete something git can't bring back without showing it and getting a clear yes.
+- Turn on Next.js `cacheComponents` (PPR) or ship dev-only server engines (like PGlite) into the Cloudflare Worker bundle without checking `npm run cf:build` warnings and Worker size.
 
 ## Always
 - Keep it small: the fewest files, packages and settings that do the job (`/lean`).
 - Before saying something works, check it in the running preview.
+- After changing Worker code, caches, or database pooling, test simultaneous page loads and an early-canceled request on the running preview instead of trusting one healthy browser tab.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
