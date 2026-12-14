@@ -90,7 +90,9 @@ export default function Flutter() {
     };
 
     const tick = (t: number) => {
-      const dt = Math.min(40, t - last) / 16.7;
+      frame = 0;
+      if (document.hidden) return;
+      const dt = last ? Math.min(40, t - last) / 16.7 : 1;
       last = t;
       ctx.clearRect(0, 0, w, h);
       for (let i = sparks.length - 1; i >= 0; i--) {
@@ -112,14 +114,26 @@ export default function Flutter() {
       frame = requestAnimationFrame(tick);
     };
 
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        last = 0;
+      } else if (!frame) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", move, { passive: true });
-    frame = requestAnimationFrame(tick);
+    document.addEventListener("visibilitychange", onVisibility);
+    if (!document.hidden) frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", move);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 

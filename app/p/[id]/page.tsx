@@ -10,7 +10,8 @@ import Radar from "@/components/Radar";
 import SubmitButton from "@/components/SubmitButton";
 import { aiEnabled } from "@/lib/ai";
 import { CATS, CRITERIA, label, REGIONS, type Dict, type Lang } from "@/lib/content";
-import { getProblemHeader, getProblemSolutions } from "@/lib/queries";
+import { fileUrl } from "@/lib/files";
+import { getProblemSolutions, getPublicProblemHeader, getUserProblemState } from "@/lib/queries";
 import LoadingState from "@/components/LoadingState";
 import { finalScore } from "@/lib/scoring";
 import { fmtDate, getContext } from "@/lib/session";
@@ -22,7 +23,21 @@ function Icon({ path }: { path: string }) {
 }
 
 function Back({ t }: { t: Dict }) {
-  return <Link className="back" href="/problems"><Icon path="M15 6l-6 6 6 6" />{t.tabProblems}</Link>;
+  return <Link className="back" href="/problems" prefetch={true}><Icon path="M15 6l-6 6 6 6" />{t.tabProblems}</Link>;
+}
+
+function VoteForm({ problemId, seenByMe, label: text }: { problemId: string; seenByMe: boolean; label: string }) {
+  return (
+    <form action={toggleVote}>
+      <input type="hidden" name="problemId" value={problemId} />
+      <button className={`btn${seenByMe ? " on" : ""}`} type="submit" aria-pressed={seenByMe}><Icon path="M2 12C6 5 18 5 22 12C18 19 6 19 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />{text}</button>
+    </form>
+  );
+}
+
+async function LiveVoteForm({ problemId, userState, label: text }: { problemId: string; userState: ReturnType<typeof getUserProblemState>; label: string }) {
+  const { seenByMe } = await userState;
+  return <VoteForm problemId={problemId} seenByMe={seenByMe} label={text} />;
 }
 
 function solutionUrl(problemId: string, original: boolean, newest: boolean) {
@@ -60,9 +75,11 @@ function TrControl({ kind, id, problemId, foreign, translated, showOrig, newest,
 export default async function ProblemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ id }, sp, context] = await Promise.all([params, searchParams, getContext()]);
   const { lang, t, userId } = context;
-  const header = getProblemHeader(id, userId, lang);
+  const header = getPublicProblemHeader(id, lang);
+  const userState = getUserProblemState(id, userId);
   const solutions = getProblemSolutions(id, userId, lang);
   // A missing problem skips the solutions section. Observe early failures while the header loads.
+  void userState.catch(() => {});
   void solutions.catch(() => {});
   const data = await header;
 
@@ -74,7 +91,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
       </div>
     );
   }
-  const { problem: p, seenByMe, translation } = data;
+  const { problem: p, translation } = data;
   const showOrig = sp.orig === "1";
   const newest = sp.sort === "new";
   const ai = aiEnabled();
@@ -104,10 +121,13 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
             <div><dt>{t.mSeen}</dt><dd className="num">{p.seen}</dd></div>
             <div><dt>{t.mSol}</dt><dd className="num"><Suspense fallback="–"><SolutionCount data={solutions} /></Suspense></dd></div>
           </dl>
-          <form action={toggleVote}>
-            <input type="hidden" name="problemId" value={p.id} />
-            <button className={`btn${seenByMe ? " on" : ""}`} type="submit" aria-pressed={seenByMe}><Icon path="M2 12C6 5 18 5 22 12C18 19 6 19 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />{t.seeToo}</button>
-          </form>
+          {userId ? (
+            <Suspense fallback={<VoteForm problemId={p.id} seenByMe={false} label={t.seeToo} />}>
+              <LiveVoteForm problemId={p.id} userState={userState} label={t.seeToo} />
+            </Suspense>
+          ) : (
+            <VoteForm problemId={p.id} seenByMe={false} label={t.seeToo} />
+          )}
           <PitchButton signIn={userId ? undefined : signIn} t={t} />
           {!userId && <p className="muted small">{t.pitchSignIn}</p>}
           {userId && p.authorId === userId ? <Remove kind="problem" rid={p.id} label={t.remove} /> : null}
@@ -148,6 +168,12 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
   const ordered = ranked.map((entry, index) => ({ ...entry, rank: index + 1 }));
   if (newest) ordered.sort((a, b) => b.s.createdAt.getTime() - a.s.createdAt.getTime());
   const anyPending = ranked.some((r) => r.status === "pending");
+  const commentsBySolution = new Map<string, typeof comments>();
+  for (const c of comments) {
+    const list = commentsBySolution.get(c.solutionId);
+    if (list) list.push(c);
+    else commentsBySolution.set(c.solutionId, [c]);
+  }
 
   return (
     <>
@@ -172,7 +198,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
           <PitchButton signIn={userId ? undefined : signIn} t={t} />
         </div>}
         {ordered.map(({ s, status, final, rank }) => {
-          const cs = comments.filter((c) => c.solutionId === s.id);
+          const cs = commentsBySolution.get(s.id) ?? [];
           const isLiked = liked.has(s.id);
           const sTr = pick("solution", s.id);
           const mine = myReviews.get(s.id);
@@ -191,8 +217,8 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                   </div>
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {s.imageId ? <img className="vis" src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" /> : null}
-                {s.modelId ? <ModelView src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
+                {s.imageId ? <img className="vis" src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading="lazy" decoding="async" /> : null}
+                {s.modelId ? <ModelView src={fileUrl(s.modelId)} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
                 <p className="prose">{sTr?.body ?? s.body}</p>
               </div>
 

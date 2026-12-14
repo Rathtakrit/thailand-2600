@@ -49,5 +49,7 @@
     "binding": "IMAGES"
   },
   // Public preview addresses for preview deployments and `wrangler dev`.
-  "preview_urls": true
+  "preview_urls": true,
+  // Run the Worker near Supabase in Tokyo when a request hits the database.
+  "placement": { "mode": "smart" }
 }

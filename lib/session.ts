@@ -11,9 +11,15 @@ export const getLang = cache(async (): Promise<Lang> => {
 
 /** Language, its dictionary and the signed-in user's id (or null), for one request. */
 export const getContext = cache(async () => {
-  // Everything here is per-request, so opt out of prerendering before touching the session.
-  await connection();
-  const [lang, session] = await Promise.all([getLang(), auth()]);
+  const jar = await cookies();
+  const lang: Lang = jar.get("lang")?.value === "th" ? "th" : "en";
+  // Skip NextAuth when no session cookie is present (most public page loads).
+  const hasSession = jar.getAll().some((c) => c.name.includes("session-token"));
+  let session = null;
+  if (hasSession) {
+    await connection();
+    session = await auth();
+  }
   return { lang, t: dict(lang), userId: session?.user?.id ?? null, moderator: isModerator(session?.user?.id ?? null), userName: session?.user?.name ?? null, userImage: session?.user?.image ?? null };
 });
 

@@ -1,8 +1,16 @@
 import { and, count, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
 import { getDb, schema } from "./db";
+import { EXAMPLE_FILES } from "./db/seed";
 import { getStorage } from "./storage";
 
 const { files, solutions } = schema;
+
+const SAMPLE_URLS = new Map(EXAMPLE_FILES.map((f) => [f.id, `/samples/${f.name}.glb`]));
+
+/** Direct public URL for a stored file. Sample 3D models skip the /files/[id] redirect hop. */
+export function fileUrl(id: string): string {
+  return SAMPLE_URLS.get(id) ?? `/files/${id}`;
+}
 
 export const LIMITS = {
   image: 5 * 1024 * 1024,
@@ -16,7 +24,7 @@ export type UploadError = "too_big" | "bad_type" | "limit";
 const startsWith = (b: Uint8Array, sig: number[], at = 0) => sig.every((v, i) => b[at + i] === v);
 
 /** Decides the type from the file's first bytes, never from its name or what the browser claims. */
-function sniff(b: Uint8Array): { kind: FileKind; contentType: string } | null {
+export function sniff(b: Uint8Array): { kind: FileKind; contentType: string } | null {
   if (startsWith(b, [0x89, 0x50, 0x4e, 0x47])) return { kind: "image", contentType: "image/png" };
   if (startsWith(b, [0xff, 0xd8, 0xff])) return { kind: "image", contentType: "image/jpeg" };
   if (startsWith(b, [0x52, 0x49, 0x46, 0x46]) && startsWith(b, [0x57, 0x45, 0x42, 0x50], 8)) return { kind: "image", contentType: "image/webp" };
@@ -35,17 +43,72 @@ export async function saveUpload(ownerId: string, bytes: Uint8Array): Promise<{ 
   if (n >= LIMITS.perDay) return { error: "limit" };
 
   const id = crypto.randomUUID().replace(/-/g, "");
-  await getStorage().put(id, bytes);
+  await getStorage().put(id, bytes, type.contentType);
   await db.insert(files).values({ id, ownerId, kind: type.kind, contentType: type.contentType, size: bytes.byteLength });
   return { id, kind: type.kind };
 }
 
-export async function readUpload(id: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+/** Reads enough chunks from a stream to sniff the magic header without buffering the whole file. */
+async function sniffStream(stream: ReadableStream<Uint8Array>): Promise<{ contentType: string; body: ReadableStream<Uint8Array> } | null> {
+  const reader = stream.getReader();
+  const headChunks: Uint8Array[] = [];
+  let headLen = 0;
+  while (headLen < 12) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.byteLength > 0) {
+      headChunks.push(value);
+      headLen += value.byteLength;
+    }
+  }
+  const head = new Uint8Array(Math.min(headLen, 12));
+  let offset = 0;
+  for (const chunk of headChunks) {
+    const take = Math.min(chunk.byteLength, head.byteLength - offset);
+    head.set(chunk.subarray(0, take), offset);
+    offset += take;
+    if (offset >= head.byteLength) break;
+  }
+  const detected = sniff(head);
+  if (!detected) {
+    await reader.cancel().catch(() => {});
+    return null;
+  }
+  let index = 0;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (index < headChunks.length) {
+        controller.enqueue(headChunks[index++]);
+        return;
+      }
+      const { done, value } = await reader.read();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return { contentType: detected.contentType, body };
+}
+
+/**
+ * Opens an uploaded file straight from storage (no database roundtrip), streaming bytes out
+ * and using R2 httpMetadata.contentType (or magic-byte sniffing for older objects).
+ */
+export async function readUploadStream(id: string): Promise<{ body: ReadableStream<Uint8Array> | Uint8Array; size: number; contentType: string; etag?: string } | null> {
   if (!/^[a-z0-9]{32}$/.test(id)) return null;
-  const [row] = await (await getDb()).select().from(files).where(eq(files.id, id));
-  if (!row) return null;
-  const bytes = await getStorage().get(id);
-  return bytes ? { bytes, contentType: row.contentType } : null;
+  const obj = await getStorage().open(id);
+  if (!obj) return null;
+  if (obj.contentType) {
+    return { body: obj.body, size: obj.size, contentType: obj.contentType, etag: obj.etag };
+  }
+  if (obj.body instanceof Uint8Array) {
+    const detected = sniff(obj.body);
+    return detected ? { body: obj.body, size: obj.size, contentType: detected.contentType, etag: obj.etag } : null;
+  }
+  const sniffed = await sniffStream(obj.body);
+  return sniffed ? { body: sniffed.body, size: obj.size, contentType: sniffed.contentType, etag: obj.etag } : null;
 }
 
 /** Deletes uploaded files for good: the database rows and the bytes in storage. */

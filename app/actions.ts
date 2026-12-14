@@ -1,7 +1,7 @@
 "use server";
 
-import { and, count, eq, gte } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { and, count, eq, gte, sql } from "drizzle-orm";
+import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -17,14 +17,22 @@ import { clampScore, CRIT_KEYS, type Scores } from "@/lib/scoring";
 
 const { problems, solutions, comments, likes, votes, reviews, translations, files, reports, feedback } = schema;
 
-async function requireUser(next: string | (() => Promise<string>) = "/"): Promise<string> {
+async function requireSession(next: string | (() => Promise<string>) = "/") {
   const session = await auth();
   const id = session?.user?.id;
   const query = async () => `next=${encodeURIComponent(safeNext(typeof next === "function" ? await next() : next))}`;
   if (!id) redirect(`/signin?${await query()}`);
+  return {
+    id,
+    staleRedirect: async (): Promise<never> => redirect(`/signin?stale=1&${await query()}`),
+  };
+}
+
+async function requireUser(next: string | (() => Promise<string>) = "/"): Promise<string> {
+  const { id, staleRedirect } = await requireSession(next);
   // A session can outlive its account (deleted user, reset database): send those back to sign in.
   const [row] = await (await getDb()).select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, id));
-  if (!row) redirect(`/signin?stale=1&${await query()}`);
+  if (!row) await staleRedirect();
   return id;
 }
 const text = (form: FormData, key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max);
@@ -83,6 +91,8 @@ export async function createProblem(form: FormData) {
   if (title.length < 6 || body.length < 30 || !CATS.some((c) => c[0] === cat) || !REGIONS.some((r) => r[0] === region)) return;
   const id = newId("p");
   await (await getDb()).insert(problems).values({ id, title, body, cat, region, authorId: userId });
+  updateTag("problems");
+  updateTag("home-stats");
   redirect("/p/" + id);
 }
 
@@ -91,8 +101,6 @@ export async function createSolution(form: FormData) {
   const problemId = text(form, "problemId", 40), title = text(form, "title", 160), body = text(form, "body", 4000);
   if (title.length < 6 || body.length < 60) return;
   const db = await getDb();
-  const [p] = await db.select({ id: problems.id }).from(problems).where(eq(problems.id, problemId));
-  if (!p) return;
   // A picture or 3D model must be one this person uploaded, and of the right kind.
   const ownFile = async (field: string, kind: string) => {
     const wanted = text(form, field, 40);
@@ -100,8 +108,12 @@ export async function createSolution(form: FormData) {
     const [row] = await db.select({ id: files.id }).from(files).where(and(eq(files.id, wanted), eq(files.ownerId, userId), eq(files.kind, kind)));
     return row?.id ?? null;
   };
-  const imageId = await ownFile("imageId", "image");
-  const modelId = await ownFile("modelId", "model");
+  const [[p], imageId, modelId] = await Promise.all([
+    db.select({ id: problems.id }).from(problems).where(eq(problems.id, problemId)),
+    ownFile("imageId", "image"),
+    ownFile("modelId", "model"),
+  ]);
+  if (!p) return;
   const id = newId("s");
   // The verdict is written after the response is sent; the page shows "reading" until it lands.
   const judgeNow = aiEnabled() && (await takeAiTurn(userId, "judge"));
@@ -109,6 +121,10 @@ export async function createSolution(form: FormData) {
   if (judgeNow) after(() => runJudge(id));
   // Tidy up pictures and models that were uploaded but never posted.
   after(() => deleteUnusedUploads().catch((err) => console.error("Upload clean-up failed", err)));
+  updateTag(`problem:${problemId}`);
+  updateTag("problems");
+  updateTag("home-stats");
+  if (imageId || modelId) updateTag("visuals");
   refresh();
 }
 
@@ -123,18 +139,27 @@ export async function askJudge(form: FormData) {
   if (!(await takeAiTurn(userId, "judge"))) redirect(`/p/${s.problemId}?limit=1`);
   await db.update(solutions).set({ aiStatus: "pending", aiAt: new Date() }).where(eq(solutions.id, id));
   after(() => runJudge(id));
+  updateTag(`problem:${s.problemId}`);
   refresh();
 }
 
 /** Saves this person's own six scores for a solution (one vote beside the AI judge). */
 export async function saveReview(form: FormData) {
-  const userId = await requireUser(() => actionPath(form));
+  const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
   const db = await getDb();
-  const [s] = await db.select({ id: solutions.id }).from(solutions).where(eq(solutions.id, solutionId));
-  if (!s) return;
+  const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null }>(sql`
+    select
+      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
+      (select ${solutions.problemId} from ${solutions} where ${solutions.id} = ${solutionId}) as problem_id
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
+  if (!state.problem_id) return;
   const scores = Object.fromEntries(CRIT_KEYS.map((k) => [k, clampScore(form.get(k))])) as Scores;
   await db.insert(reviews).values({ userId, solutionId, scores }).onConflictDoUpdate({ target: [reviews.userId, reviews.solutionId], set: { scores, createdAt: new Date() } });
+  updateTag(`problem:${state.problem_id}`);
+  updateTag("top-pitches");
+  updateTag("visuals");
   refresh();
 }
 
@@ -168,7 +193,10 @@ export async function translate(form: FormData) {
   if (!(await takeAiTurn(userId, "translate"))) redirect(`/p/${problemId}?limit=1`);
   try {
     const data = await translateFields(fields, lang);
-    if (data) await db.insert(translations).values({ kind, refId: id, lang, data }).onConflictDoNothing();
+    if (data) {
+      await db.insert(translations).values({ kind, refId: id, lang, data }).onConflictDoNothing();
+      if (problemId) updateTag(`problem:${problemId}`);
+    }
   } catch (err) {
     console.error("Translation failed for", kind, id, err);
   }
@@ -176,39 +204,59 @@ export async function translate(form: FormData) {
 }
 
 export async function addComment(form: FormData) {
-  const userId = await requireUser(() => actionPath(form));
+  const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40), body = text(form, "body", 600);
   if (!body) return;
   const db = await getDb();
-  const [s] = await db.select({ id: solutions.id }).from(solutions).where(eq(solutions.id, solutionId));
-  if (!s) return;
+  const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null }>(sql`
+    select
+      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
+      (select ${solutions.problemId} from ${solutions} where ${solutions.id} = ${solutionId}) as problem_id
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
+  if (!state.problem_id) return;
   await db.insert(comments).values({ id: newId("c"), solutionId, body, authorId: userId });
+  updateTag(`problem:${state.problem_id}`);
   refresh();
 }
 
 export async function toggleLike(form: FormData) {
-  const userId = await requireUser(() => actionPath(form));
+  const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
   const db = await getDb();
-  const [s] = await db.select({ id: solutions.id }).from(solutions).where(eq(solutions.id, solutionId));
-  if (!s) return;
+  const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null; had: boolean }>(sql`
+    select
+      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
+      (select ${solutions.problemId} from ${solutions} where ${solutions.id} = ${solutionId}) as problem_id,
+      exists(select 1 from ${likes} where ${likes.userId} = ${userId} and ${likes.solutionId} = ${solutionId}) as had
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
+  if (!state.problem_id) return;
   const mine = and(eq(likes.userId, userId), eq(likes.solutionId, solutionId));
-  const [had] = await db.select().from(likes).where(mine);
-  if (had) await db.delete(likes).where(mine);
+  if (state.had) await db.delete(likes).where(mine);
   else await db.insert(likes).values({ userId, solutionId }).onConflictDoNothing();
+  updateTag(`problem:${state.problem_id}`);
+  updateTag("visuals");
   refresh();
 }
 
 export async function toggleVote(form: FormData) {
-  const userId = await requireUser(() => actionPath(form));
+  const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const problemId = text(form, "problemId", 40);
   const db = await getDb();
-  const [p] = await db.select({ id: problems.id }).from(problems).where(eq(problems.id, problemId));
-  if (!p) return;
+  const [state] = (await db.execute<{ has_user: boolean; has_problem: boolean; had: boolean }>(sql`
+    select
+      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
+      exists(select 1 from ${problems} where ${problems.id} = ${problemId}) as has_problem,
+      exists(select 1 from ${votes} where ${votes.userId} = ${userId} and ${votes.problemId} = ${problemId}) as had
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
+  if (!state.has_problem) return;
   const mine = and(eq(votes.userId, userId), eq(votes.problemId, problemId));
-  const [had] = await db.select().from(votes).where(mine);
-  if (had) await db.delete(votes).where(mine);
+  if (state.had) await db.delete(votes).where(mine);
   else await db.insert(votes).values({ userId, problemId }).onConflictDoNothing();
+  updateTag(`problem:${problemId}`);
+  updateTag("problems");
   refresh();
 }
 
@@ -227,15 +275,31 @@ export async function removeOwn(form: FormData) {
     const attached = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(eq(solutions.problemId, id));
     await db.delete(problems).where(eq(problems.id, id));
     await deleteUploads(attached.flatMap((s) => [s.imageId, s.modelId]));
+    updateTag(`problem:${id}`);
+    updateTag("problems");
+    updateTag("home-stats");
+    updateTag("top-pitches");
+    updateTag("visuals");
     redirect("/problems");
   }
   if (kind === "solution") {
-    const [mine] = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));
+    const [mine] = await db.select({ problemId: solutions.problemId, imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));
     if (!mine) return;
     await db.delete(solutions).where(eq(solutions.id, id));
     await deleteUploads([mine.imageId, mine.modelId]);
+    updateTag(`problem:${mine.problemId}`);
+    updateTag("problems");
+    updateTag("home-stats");
+    updateTag("top-pitches");
+    if (mine.imageId || mine.modelId) updateTag("visuals");
   }
-  if (kind === "comment") await db.delete(comments).where(and(eq(comments.id, id), eq(comments.authorId, userId)));
+  if (kind === "comment") {
+    const [deleted] = await db.delete(comments).where(and(eq(comments.id, id), eq(comments.authorId, userId))).returning({ solutionId: comments.solutionId });
+    if (deleted) {
+      const [s] = await db.select({ problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, deleted.solutionId));
+      if (s) updateTag(`problem:${s.problemId}`);
+    }
+  }
   refresh();
 }
 
@@ -255,7 +319,12 @@ export async function moderateVisual(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
   if (!isModerator(userId)) return;
   const solutionId = text(form, "solutionId", 40), what = String(form.get("what"));
-  if (what === "image" || what === "model") await removeVisual(solutionId, what);
-  else if (what === "keep") await (await getDb()).delete(reports).where(eq(reports.solutionId, solutionId));
+  if (what === "image" || what === "model") {
+    const problemId = await removeVisual(solutionId, what);
+    if (problemId) {
+      updateTag(`problem:${problemId}`);
+      updateTag("visuals");
+    }
+  } else if (what === "keep") await (await getDb()).delete(reports).where(eq(reports.solutionId, solutionId));
   refresh();
 }

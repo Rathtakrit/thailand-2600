@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { connection } from "next/server";
 import ModelView from "@/components/ModelView";
 import { dict } from "@/lib/content";
+import { fileUrl } from "@/lib/files";
 import { listVisuals } from "@/lib/queries";
 import { getLang } from "@/lib/session";
 
 export default async function Visuals() {
-  await connection();
   const [lang, items] = await Promise.all([getLang(), listVisuals()]);
   const t = dict(lang);
+  let modelCount = 0;
+  let imageCount = 0;
   return (
     <div className="wrap page">
       <div className="pagehead">
@@ -23,7 +24,7 @@ export default async function Visuals() {
             <path d="m6 34 9-8 6 5 10-10 11 11" />
           </svg>
           <p className="muted">{t.visEmpty}</p>
-          <Link className="btn primary" href="/problems">{t.visPitch}</Link>
+          <Link className="btn primary" href="/problems" prefetch={true}>{t.visPitch}</Link>
         </div>
       ) : (
         <div className="gallery">
@@ -31,9 +32,9 @@ export default async function Visuals() {
             <Link key={s.id} className="shot" href={`/p/${s.problemId}#s-${s.id}`}>
               {s.imageId ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/files/${s.imageId}`} alt={`${t.picAlt} ${s.title}`} loading="lazy" />
+                <img src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading={++imageCount <= 4 ? "eager" : "lazy"} decoding="async" />
               ) : (
-                <ModelView preview src={`/files/${s.modelId}`} alt={`${t.modelAlt} ${s.title}`} loading={t.modelLoading} />
+                <ModelView preview autoLoad={++modelCount <= 4} src={fileUrl(s.modelId!)} alt={`${t.modelAlt} ${s.title}`} loading={t.modelLoading} />
               )}
               <div className="shot-body">
                 <h2>{s.title}</h2>

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import Room from "@/components/Room";
 import TvJump from "@/components/TvJump";
@@ -7,18 +6,16 @@ import Skyline from "@/components/Skyline";
 import ThaiMap from "@/components/ThaiMap";
 import TopicIcon from "@/components/TopicIcon";
 import { CRITERIA, dict } from "@/lib/content";
-import { homeStats, topPitches } from "@/lib/queries";
+import { currentBeYear, homeStats, topPitches } from "@/lib/queries";
 import { getLang } from "@/lib/session";
 
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
 
 export default async function Home() {
-  await connection();
   const stats = homeStats();
   const pitches = topPitches();
-  const lang = await getLang();
+  const [lang, beYear] = await Promise.all([getLang(), currentBeYear()]);
   const t = dict(lang);
-  const beYear = new Date().getFullYear() + 543;
 
   return (
     <>
@@ -36,7 +33,7 @@ export default async function Home() {
             <p className="lede">{t.lede}</p>
             <blockquote className="quote">{t.quote}</blockquote>
             <div className="heroact">
-              <Link className="btn primary" href="/problems">{t.browse}</Link>
+              <Link className="btn primary" href="/problems" prefetch={true}>{t.browse}</Link>
               <Link className="btn ghost" href="/new"><span aria-hidden="true">+ </span>{t.propose}</Link>
             </div>
             <Suspense fallback={null}>
