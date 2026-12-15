@@ -7,7 +7,8 @@ import { getContext } from "@/lib/session";
 import { safeNext } from "@/lib/next-path";
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ stale, next }, { t, userId }, year] = await Promise.all([searchParams, getContext(), currentBeYear()]);
+  const [{ stale, next }, { t, userId }] = await Promise.all([searchParams, getContext()]);
+  const year = currentBeYear();
   const returnTo = safeNext(typeof next === "string" ? next : "/");
   // "stale" means the session points at an account that no longer exists, so let them sign in again.
   if (userId && !stale) redirect(returnTo);

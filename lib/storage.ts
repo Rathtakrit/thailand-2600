@@ -16,7 +16,6 @@ export type StoredObject = {
 
 export type Storage = {
   put(key: string, bytes: Uint8Array, contentType?: string): Promise<void>;
-  get(key: string): Promise<Uint8Array | null>;
   open(key: string): Promise<StoredObject | null>;
   remove(key: string): Promise<void>;
 };
@@ -35,16 +34,13 @@ const localStorage: Storage = {
     await mkdir(dir(), { recursive: true });
     await writeFile(fileFor(key), bytes);
   },
-  async get(key) {
+  async open(key) {
     try {
-      return await readFile(fileFor(key));
+      const bytes = await readFile(fileFor(key));
+      return { body: bytes, size: bytes.byteLength };
     } catch {
       return null;
     }
-  },
-  async open(key) {
-    const bytes = await localStorage.get(key);
-    return bytes ? { body: bytes, size: bytes.byteLength } : null;
   },
   async remove(key) {
     await rm(fileFor(key), { force: true });
@@ -81,11 +77,6 @@ export const r2Storage: Storage = {
     const bucket = bucketFor(key);
     if (contentType) await bucket.put(key, bytes, { httpMetadata: { contentType } });
     else await bucket.put(key, bytes);
-  },
-  async get(key) {
-    const object = await bucketFor(key).get(key);
-    if (!object) return null;
-    return new Uint8Array(await object.arrayBuffer());
   },
   async open(key) {
     const object = await bucketFor(key).get(key);

@@ -13,9 +13,7 @@ const PROBLEM_LIST_LIMIT = 200;
 const seenCount = sql<number>`(select count(*)::int from votes v where v.problem_id = "problems"."id")`;
 const problemExcerpt = sql<string>`case when length(${problems.body}) > 220 then left(${problems.body}, 220) || '…' else ${problems.body} end`;
 
-export async function currentBeYear() {
-  return new Date().getFullYear() + 543;
-}
+export const currentBeYear = () => new Date().getFullYear() + 543;
 
 const listProblemsSql = unstable_cache(
   async (region: string, cat: string, sort: string) => {
