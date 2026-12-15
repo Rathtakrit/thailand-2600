@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Ticket star">
+  <path fill="#a03a15" d="M2 2h8a1.5 1.5 0 0 0 3 0h1q2 0 2 2v8q0 2-2 2h-1a1.5 1.5 0 0 0-3 0H2q-2 0-2-2V4q0-2 2-2Z"/>
+  <path fill="#ffc553" d="M11.5 3.5A1.5 1.5 0 0 0 13 2h1q2 0 2 2v8q0 2-2 2h-1a1.5 1.5 0 0 0-1.5-1.5Z"/>
+  <path fill="#fffbf1" d="M6 3Q6.9 7.1 10.75 8 6.9 8.9 6 13 5.1 8.9 1.25 8 5.1 7.1 6 3Z"/>
+</svg>

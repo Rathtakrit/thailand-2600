@@ -72,7 +72,7 @@ The local database applies updates automatically. To use a separate PostgreSQL d
 | --- | --- |
 | Pages and forms | [Routes](app/) · [Form actions](app/actions.ts) · [Components](components/) |
 | Thai and English text | [Interface text](lib/content.ts) · [About page](lib/about.ts) |
-| Branding | [Header and README banner](public/thailand-2600.svg) · [Tab icon](app/icon.svg) · [16, 32 and 48 px icons](app/favicon.ico) |
+| Branding | [Header and README banner](public/thailand-2600.svg) · [Tab icon](public/ticket-star.svg) · [16, 32 and 48 px icons](app/favicon.ico) |
 | Province map | [Province data](lib/provinces.ts) · [3D map](components/Map3D.tsx) |
 | Sign-in and reports | [Sign-in](auth.ts) · [Moderator access](lib/moderation.ts) · [Reports](app/moderate/) |
 | Reviews | [AI instructions](lib/ai.ts) · [Limits](lib/judge.ts) · [Scoring](lib/scoring.ts) |

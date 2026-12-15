@@ -26,7 +26,7 @@ export default async function Header() {
       <header className="top">
         <DocumentLang lang={lang} />
         <div className="wrap topin">
-          <Link className="brand" href="/"><BrandMark /></Link>
+          <Link className="brand" href="/" draggable={false}><BrandMark /></Link>
           <NavTabs {...tabs} />
           <div className="topactions">
             <form action={setLang}>

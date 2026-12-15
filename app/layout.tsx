@@ -11,6 +11,7 @@ const thai = Prompt({ variable: "--font-thai", subsets: ["thai"], weight: ["400"
 
 export const metadata: Metadata = {
   title: "Thailand 2600",
+  icons: { icon: { url: "/ticket-star.svg", type: "image/svg+xml", sizes: "any" } },
   description: "Name a problem in Thailand, pitch the solution you believe would solve it by B.E. 2600, and have it judged in the open.",
 };
 
