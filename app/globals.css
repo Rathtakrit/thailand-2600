@@ -367,8 +367,6 @@ select, input[type="text"], textarea { background: var(--surface); border: 1px s
 .empty { padding-block: 44px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); }
 
 /* loading */
-.loading-label { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-.loading-label:lang(th) [lang="en"], .loading-label:lang(en) [lang="th"] { display: none; }
 .loading-shape { display: block; min-width: 0; height: 0.875rem; border-radius: 6px; background: var(--line); }
 .loading-heading { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .loading-heading .loading-title { width: clamp(80px, 23vw, 260px); height: 1.5rem; }
@@ -408,10 +406,10 @@ select, input[type="text"], textarea { background: var(--surface); border: 1px s
 .shot-body > .loading-shape { margin-block: 2px; }
 .score-ring.loading-shape { border-radius: 50%; }
 .loading-copy { visibility: hidden; }
+.sr-only[role="status"]:lang(th) [lang="en"], .sr-only[role="status"]:lang(en) [lang="th"],
 .loading-copy:lang(th) [lang="en"], .loading-copy:lang(en) [lang="th"] { display: none; }
 .intro.loading-intro { cursor: auto; background: var(--line); }
 .loading-room { display: block; width: 100%; height: 100%; fill: var(--edge); }
-.loading-intro .loading-label { position: absolute; inset: 18px 16px auto; text-align: center; }
 .loading-hero { padding-bottom: calc(clamp(132px, 15vw, 212px) - 28px); }
 .loading-hero-title { margin-block: 10px 16px; }
 .loading-hero-title .loading-title { width: 94%; height: clamp(2rem, 5.2vw, 3.5rem); }
@@ -440,6 +438,26 @@ select, input[type="text"], textarea { background: var(--surface); border: 1px s
 .loading-form .loading-textarea { height: calc(26px + 6.4rem); }
 .loading-topic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; padding: 12px 6px; border: 2px solid var(--line); border-radius: 16px; background: var(--bg); text-align: center; font-size: 0.875rem; overflow-wrap: anywhere; }
 .loading-topic-icon { width: 44px; height: 44px; border-radius: 28%; background: var(--line); }
+.loading-moderate-list { display: grid; gap: 16px; }
+.loading-moderate-copy { display: grid; gap: 10px; }
+.loading-moderate-copy .loading-title { width: min(72%, 28rem); height: 1.4rem; }
+.loading-moderate-meta { width: min(42%, 15rem); }
+.loading-moderate-actions { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.loading-moderate-actions .loading-action { width: min(100%, 12rem); }
+.loading-moderate-feedback { display: grid; gap: 12px; margin-top: 32px; }
+.loading-moderate-heading { width: min(60%, 20rem); height: 1.5rem; }
+.loading-signin-ticket .loading-shape { background: color-mix(in srgb, var(--line), var(--surface) 35%); }
+.loading-signin-ticket-title { width: 8rem; }
+.loading-signin-route { width: 3.5rem; height: 1.75rem; }
+.loading-signin-arrow { width: min(18%, 3rem); height: 0.75rem; }
+.loading-signin-field { width: min(30%, 5rem); height: 1rem; }
+.loading-signin-stub-title { width: 1.5rem; height: 7rem; }
+.loading-signin-heading { width: min(85%, 22rem); height: clamp(1.9rem, 3.2vw, 2.875rem); }
+.loading-signin-lede { width: min(78%, 18rem); height: 1.35rem; }
+.loading-signin-provider { width: 100%; height: 56px; border-radius: 16px; }
+.signin-notes .loading-signin-note + .loading-signin-note { margin-top: 12px; }
+.loading-signin-note { width: min(94%, 26rem); }
+.loading-signin-note:last-child { width: min(70%, 18rem); }
 @media (max-width: 760px) {
   .loading-toolbar .loading-heading { width: 100%; }
   .loading-judge { grid-template-columns: minmax(0, 1fr); }
@@ -985,7 +1003,6 @@ textarea { min-height: 150px; resize: vertical; }
 }
 .garden-loading { position: relative; display: grid; place-items: center; height: var(--garden-height); background: var(--about-sky); }
 .garden-loading > .loading-shape { position: absolute; inset: 0; height: auto; width: 100%; border-radius: 0; }
-.garden-loading .loading-label { position: relative; }
 #about-thailand { scroll-margin-top: 24px; }
 @media (prefers-reduced-motion: reduce) {
   .garden-world { transform: none; transition: none; }
