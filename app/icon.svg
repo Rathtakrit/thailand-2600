@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="THA" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2=".56">
+      <stop stop-color="#f7ce7c"/>
+      <stop offset=".35" stop-color="#edb462"/>
+      <stop offset=".54" stop-color="#ffe6a2"/>
+      <stop offset=".83" stop-color="#f5c36d"/>
+      <stop offset="1" stop-color="#edab50"/>
+    </linearGradient>
+  </defs>
+  <clipPath id="edge">
+    <path d="M9 5H44.5C45.55 8.38 49.45 8.38 50.5 5H55Q62 5 62 12V52Q62 59 55 59H50.5C49.45 55.62 45.55 55.62 44.5 59H9Q2 59 2 52V12Q2 5 9 5Z"/>
+  </clipPath>
+  <path d="M9 5H44.5C45.55 8.38 49.45 8.38 50.5 5H55Q62 5 62 12V52Q62 59 55 59H50.5C49.45 55.62 45.55 55.62 44.5 59H9Q2 59 2 52V12Q2 5 9 5Z" fill="#fffbf1"/>
+  <rect x="47.5" y="5" width="14.5" height="54" fill="url(#gold)" clip-path="url(#edge)"/>
+  <path d="M9 5H44.5C45.55 8.38 49.45 8.38 50.5 5H55Q62 5 62 12V52Q62 59 55 59H50.5C49.45 55.62 45.55 55.62 44.5 59H9Q2 59 2 52V12Q2 5 9 5Z" fill="none" stroke="#492d24" stroke-linejoin="round" stroke-width="3.1" stroke-linecap="round"/>
+  <g transform="translate(6.5 14) scale(0.43589 1.125)" fill="#a03a15" fill-rule="evenodd">
+    <path d="M0 0H22V7H15V32H7V7H0Z"/>
+    <path transform="translate(25.5 0)" d="M0 0H8V12H15V0H23V32H15V19H8V32H0Z"/>
+    <path transform="translate(52 0)" d="M0 32L7 0H19L26 32H17.5L16.4 25.8H9.4L8.3 32ZM10.5 19.5H15.4L13 6Z"/>
+  </g>
+  <path d="M47.5 12V20 M47.5 44V52" fill="none" stroke="#492d24" stroke-linejoin="round" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 4"/>
+  <g transform="translate(47.5 32) scale(0.69)">
+    <path d="M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z" fill="#492d24" stroke="#492d24" stroke-width=".85" stroke-linejoin="round"/>
+  </g>
+</svg>

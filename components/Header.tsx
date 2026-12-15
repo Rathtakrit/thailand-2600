@@ -6,6 +6,7 @@ import NavTabs from "./NavTabs";
 import DocumentLang from "./DocumentLang";
 import { SignInLink } from "./SignInLink";
 import TabBar from "./TabBar";
+import BrandMark from "./BrandMark";
 
 export default async function Header() {
   const { lang, t, userId, userName, userImage, moderator } = await getContext();
@@ -25,7 +26,7 @@ export default async function Header() {
       <header className="top">
         <DocumentLang lang={lang} />
         <div className="wrap topin">
-          <Link className="brand" href="/">THAILAND <b>2600</b></Link>
+          <Link className="brand" href="/"><BrandMark /></Link>
           <NavTabs {...tabs} />
           <div className="topactions">
             <form action={setLang}>

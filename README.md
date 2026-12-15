@@ -1,62 +1,87 @@
-# Thailand 2600
+<h1 align="center">
+  <img src="public/thailand-2600.svg" width="360" alt="Thailand 2600">
+</h1>
 
-A public platform where people in Thailand name a problem, pitch the solution they believe would solve it by B.E. 2600, and have it judged in the open.
+<p align="center">
+  <strong>What would you change about Thailand by B.E. 2600 (2057)?</strong><br>
+  Name a problem, propose a solution, and see how other people would improve it.
+</p>
 
-Built so far: sign-in, problems, solutions, likes, comments, Thai/English, the AI judge with human score adjustment, on-demand translation, pictures, drawings and 3D models on pitches, the Visualized solutions gallery, reporting with a moderator page, a privacy notice, the About page, the room intro on the home page, 3D previews on gallery cards and the 3D map of 77 provinces.
+<p align="center">
+  <a href="#run-locally">Run locally</a> ·
+  <a href="#optional-setup">Optional setup</a> ·
+  <a href="#project-guide">Project guide</a> ·
+  <a href="#checks-and-previews">Checks and previews</a>
+</p>
 
-**Working with Claude Code:** the team rules are in `AGENTS.md`, and the decisions made so far are in `docs/briefs/`.
+## Explore the site
 
-## Run it locally
+- **Find a problem.** Browse all 77 provinces on the map or filter problems by topic.
+- **Pitch a solution.** Add a picture, drawing, or 3D model. Browse illustrated pitches in the Solutions gallery.
+- **Review an idea.** Leave a comment, like a pitch, or score it across six criteria. When an AI review is available, it counts as three votes and each person’s review counts as one.
 
-```bash
+The interface is available in Thai and English. You can switch languages in the header.
+
+## Run locally
+
+Use Node.js 24 and npm. From the project folder, install the project dependencies on the first run, then start the site.
+
+```sh
+npm ci
 npm run dev
 ```
 
-Then open http://localhost:3000. With no `DATABASE_URL` set, the app stores data in an embedded Postgres under `.data/` and seeds four example problems. Delete `.data/` to start fresh.
+Open [localhost:3000](http://localhost:3000). Press **Ctrl+C** in the terminal to stop the site. On later visits, just run `npm run dev`.
 
-`npm run check` runs the lint, the type check, the tests and the build.
+With the default local settings, the app creates a database with example problems and solutions in `.data/pglite/`. Uploads go to `.data/uploads/`. You can explore the examples without setting up external services.
 
-The sign-in page offers a "Local test account" (name only) in development. It is not available in production builds.
+## Optional setup
 
-## Sign-in setup
+Copy `.env.example` to `.env.local` if you need local settings. Keep credentials out of Git and restart the site after making changes.
 
-Copy `.env.example` to `.env.local` and fill in:
+### Sign-in
 
-- **LINE**: create a LINE Login channel at developers.line.biz. Callback URL: `<site>/api/auth/callback/line`.
-- **Google**: create an OAuth client at console.cloud.google.com. Callback URL: `<site>/api/auth/callback/google`.
+For development, choose **Local test account** and enter a made-up name. Set `AUTH_SECRET` to a private random value for sign-in sessions. The local account option is disabled in production.
 
-For local testing, `<site>` is `http://localhost:3000`.
+| Provider | Create | Local callback URL |
+| --- | --- | --- |
+| [LINE](https://developers.line.biz/) | LINE Login channel | `http://localhost:3000/api/auth/callback/line` |
+| [Google](https://console.cloud.google.com/) | OAuth client | `http://localhost:3000/api/auth/callback/google` |
 
-## AI judge and translation
+For a hosted site, replace `http://localhost:3000` with the site address. A callback is where the provider sends visitors after sign-in.
 
-Set `TOKENME_API_KEY` in `.env.local` and restart. Without it the site still works, but pitches stay unscored and the translate links are hidden.
+### AI reviews and translation
 
-- A new pitch is judged on the server right after it is posted; the page shows "reading" until the verdict lands.
-- The final score counts the AI judge as three votes and each person's review as one (`lib/scoring.ts`).
-- Each person can trigger 5 judgments and 30 translations per day by default; change with `JUDGE_DAILY_LIMIT` and `TRANSLATE_DAILY_LIMIT`.
-- The judge's instructions and the models used are in `lib/ai.ts`.
+Set `TOKENME_API_KEY` to enable automatic reviews of new pitches and on-demand translation. Without it, translation links stay hidden and new pitches receive no AI score.
 
-## Production database
+| Setting | Default per person in 24 hours |
+| --- | --- |
+| `JUDGE_DAILY_LIMIT` | 5 reviews |
+| `TRANSLATE_DAILY_LIMIT` | 30 translations |
 
-Set `DATABASE_URL` to a Postgres connection string, then:
+### Database changes
 
-```bash
-npm run db:migrate
-```
+The local database applies updates automatically. To use a separate PostgreSQL database, set `DATABASE_URL`. After editing the [schema](lib/db/schema.ts), run `npm run db:generate` and review the new SQL in [drizzle/](drizzle/).
 
-After changing `lib/db/schema.ts`, run `npm run db:generate` to create a new migration.
+> [!IMPORTANT]
+> Online previews and the live site share a database and uploads. Get the owners’ approval before running `npm run db:migrate` against the shared database. The command applies pending changes to the database selected by `DATABASE_URL` in your shell.
 
-## Layout
+## Project guide
 
-- `app/` pages and server actions (`app/actions.ts` holds every write)
-- `auth.ts` sign-in providers and session
-- `lib/db/` schema, connection, example data
-- `lib/content.ts` topics, regions, the map and all UI text in both languages
-- `lib/queries.ts` read queries
-- `lib/storage.ts`, `lib/files.ts` uploaded pictures and 3D models (saved under `.data/uploads` locally)
-- `lib/provinces.ts`, `components/Map3D.tsx` the province map
-- `lib/moderation.ts`, `app/moderate/` reports and removal; moderators are the account ids in `MODERATOR_IDS`
+| To change | Start here |
+| --- | --- |
+| Pages and forms | [Routes](app/) · [Form actions](app/actions.ts) · [Components](components/) |
+| Thai and English text | [Interface text](lib/content.ts) · [About page](lib/about.ts) |
+| Branding | [Header and README banner](public/thailand-2600.svg) · [Tab icon](app/icon.svg) · [16, 32 and 48 px icons](app/favicon.ico) |
+| Province map | [Province data](lib/provinces.ts) · [3D map](components/Map3D.tsx) |
+| Sign-in and reports | [Sign-in](auth.ts) · [Moderator access](lib/moderation.ts) · [Reports](app/moderate/) |
+| Reviews | [AI instructions](lib/ai.ts) · [Limits](lib/judge.ts) · [Scoring](lib/scoring.ts) |
+| Data and uploads | [Database](lib/db/) · [Queries](lib/queries.ts) · [Files](lib/files.ts) · [Storage](lib/storage.ts) |
 
-## Not built yet
+## Checks and previews
 
-Inbox and email notifications, awards and badges, a delete-account button, the full privacy policy and consent step, hosting. The AI judge and translation have not yet been run with a real key. The working reference for the inbox, awards and badges is the prototype, saved here as `thailand-2600.html` (a Claude artifact page); the look of the site has since moved on from it (see `docs/briefs/`).
+Run `npm run check` before submitting a change. It checks code style and types, runs the tests, and builds the site.
+
+Cloudflare builds a preview for each branch pushed to GitHub. Open **Workers Builds** on the pull request to find its test link. Access requires an approved email address. Merging into `main` updates the [live site](https://thailand2600.rathtakrit.com).
+
+See [AGENTS.md](AGENTS.md) for the team’s working agreements and [GitHub Issues](https://github.com/Rathtakrit/thailand-2600/issues) for current work.
