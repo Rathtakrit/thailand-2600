@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import LoadingState from "@/components/LoadingState";
+import ProblemToolbar from "@/components/ProblemToolbar";
 import TopicIcon from "@/components/TopicIcon";
 import { CATS, dict, label, REGIONS } from "@/lib/content";
+import { problemFilters } from "@/lib/problem-filters";
 import { listProblems } from "@/lib/queries";
 import { getLang } from "@/lib/session";
-
-const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 export default function Problems({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
@@ -17,60 +17,14 @@ export default function Problems({ searchParams }: { searchParams: Promise<Recor
 }
 
 async function ProblemsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const region = REGIONS.find(([key]) => key === first(sp.region))?.[0] ?? "";
-  const cat = CATS.find(([key]) => key === first(sp.cat))?.[0] ?? "";
-  const sort = ["seen", "sol"].includes(first(sp.sort)) ? first(sp.sort) : "new";
-  const filtered = Boolean(region || cat);
-  const [lang, rows] = await Promise.all([getLang(), listProblems({ region, cat, sort })]);
+  const filters = problemFilters(await searchParams);
+  const filtered = filters.regions.length > 0 || !!filters.cat;
+  const [lang, rows] = await Promise.all([getLang(), listProblems(filters)]);
   const t = dict(lang);
-  const sorts = { new: t.sortNew, seen: t.sortSeen, sol: t.sortSol };
-  const href = (param: "region" | "cat" | "sort", value: string) => {
-    const query = new URLSearchParams({ region, cat, sort, [param]: value });
-    if (!query.get("region")) query.delete("region");
-    if (!query.get("cat")) query.delete("cat");
-    if (query.get("sort") === "new") query.delete("sort");
-    return query.size ? `/problems?${query}` : "/problems";
-  };
-  const menus = [
-    { param: "cat", name: t.fCat, selected: cat, options: [["", t.allCats], ...CATS.map(([k]) => [k, label(CATS, k, lang)])] },
-    { param: "sort", name: t.sortLabel, selected: sort, options: Object.entries(sorts) },
-  ] as const;
 
   return (
     <div className="wrap">
-      <div className="toolbar">
-        <h1>
-          {region ? `${t.listIn} ${label(REGIONS, region, lang)}` : t.listAll}{" "}
-          <span className="num">{rows[0]?.total ?? 0}</span>
-        </h1>
-        <div className="list-menus" key={`${region}/${cat}/${sort}`}>
-          {menus.map(({ param, name, selected, options }) => {
-            const current = options.find(([key]) => key === selected)?.[1];
-            return (
-              <details key={param} name="problem-filters">
-                <summary className="btn">
-                  <span className="sr-only">{name}: </span>{current} <span aria-hidden="true">▾</span>
-                </summary>
-                <ul>
-                  {options.map(([key, text]) => (
-                    <li key={key}>
-                      <Link href={href(param, key)} prefetch={false} aria-current={key === selected ? "true" : undefined}>{text}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            );
-          })}
-        </div>
-        <nav className="list-regions" aria-label={t.fRegion}>
-          {["", ...REGIONS.map(([key]) => key)].map((key) => (
-            <Link key={key} className="btn" href={href("region", key)} prefetch={false} aria-current={key === region ? "page" : undefined}>
-              {key ? label(REGIONS, key, lang) : t.listAnyRegion}
-            </Link>
-          ))}
-        </nav>
-      </div>
+      <ProblemToolbar filters={filters} lang={lang} count={rows[0]?.total ?? 0} />
       {rows.length ? (
         <div className="rows">
           {rows.map((p) => (

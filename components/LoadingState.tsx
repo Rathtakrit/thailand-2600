@@ -167,10 +167,7 @@ function ProblemsSkeleton({ status }: { status: ReactNode }) {
           {status}
         </div>
         <div className="list-menus" aria-hidden="true">
-          <span className="loading-shape" /><span className="loading-shape" />
-        </div>
-        <div className="list-regions" aria-hidden="true">
-          {["", ...REGIONS.map(([key]) => key)].map((key) => <span className="loading-shape" key={key} />)}
+          <span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" />
         </div>
       </div>
       <div className="rows" aria-hidden="true">
