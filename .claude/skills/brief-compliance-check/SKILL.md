@@ -1,6 +1,6 @@
 ---
 name: brief-compliance-check
-description: Check any finished work against the brief it was made from, whatever kind of brief that is (a course assignment, a kickoff brief in docs/briefs/, a client or teacher request, a spec). It reads the real output in full, ticks every requirement, limit and deliverable, then hunts for errors the brief implies (wrong numbers, stale cross-references, broken logic, technical mistakes). It reports a Meets table and a Problem → Fix table. Use before handing over or submitting anything, and whenever the user asks "does this match the brief?". Not for debugging (find-the-cause) or for grammar (grammar-check).
+description: Check any finished work against the brief it was made from, whatever kind of brief that is (a course assignment, a doc in docs/, a GitHub Issue, a client or teacher request, a spec). It reads the real output in full, ticks every requirement, limit and deliverable, then hunts for errors the brief implies (wrong numbers, stale cross-references, broken logic, technical mistakes). It reports a Meets table and a Problem → Fix table. Use before handing over or submitting anything, and whenever the user asks "does this match the brief?". Not for debugging (find-the-cause) or for grammar (grammar-check).
 ---
 
 # Brief compliance check
@@ -9,7 +9,7 @@ The question is always: **does what was made do what the brief asked, and is it 
 can't answer that. Claude reads the real thing.
 
 ## 1. Find every brief
-- The main brief (assignment file, `docs/briefs/*.md`, the issue, the user's message).
+- The main brief (assignment file, `docs/`, the GitHub Issue/PR, the user's message).
 - Anything it points to (rubric, AGENTS.md, a style guide), and any decision the user made later in the session.
   Later decisions override the brief.
 

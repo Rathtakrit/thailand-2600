@@ -1,19 +1,18 @@
 # Thailand 2026 rules
 
-A website where people post predictions about Thailand's future, post problems they see, and reply with solutions.
-Live code, `drizzle/`, `git`, worktrees, and GitHub Issues/PRs are the source of truth (older background briefs live in `docs/briefs/`).
+A website where people name problems in Thailand, pitch solutions, and score them together.
 
 The people working on this are new to coding or not programmers, and use the project to learn. They design and
 decide; the AI plans, explains, builds and checks. This file is the one rules file; `CLAUDE.md` only points here.
 
 ## Source of truth and repo hygiene
-- **Source of truth:** live `src/`, `drizzle/`, `git`, worktrees, and GitHub Issues/PRs. Verify state from them rather than prose docs.
+- **Source of truth:** live `app/`, `components/`, `lib/`, `drizzle/`, `git`, worktrees, and GitHub Issues/PRs. Verify state from them rather than prose docs.
 - Put tasks, build plans, and checklists in GitHub Issues and PRs; put disposable worker briefs, logs, and scratch in `.worker/` (git-ignored).
 - Do not commit new plans, audits, trackers, status logs, or handovers.
 - Do reversible code, test, and doc work without human-blocker checklists, asking only for the choices and gates below.
 
 ## Known so far
-- Runs on each person's computer (`npm run dev`) and on Cloudflare (see Preview). Hosting setup and reasons: `docs/briefs/2026-11-cloudflare-previews.md`.
+- Runs on each person's computer (`npm run dev`) and on Cloudflare (see Preview). Hosting setup and reasons: `docs/cloudflare.md`.
 
 ## Talking
 - Plain words, short. Explain any technical word in one line the first time it comes up in a session.
@@ -32,7 +31,7 @@ decide; the AI plans, explains, builds and checks. This file is the one rules fi
 ## Skills (`.claude/skills/`)
 | Skill | Use it for |
 |---|---|
-| `/kickoff` | **Start here in the first session.** Interviews you about the site and writes the brief. |
+| `/kickoff` | **Start here in the first session.** Interviews you about the site and records decisions in a GitHub Issue. |
 | `/lean` | Keeps notes, plans and code short. |
 | `/find-the-cause` | Something is broken: find why before fixing. |
 | `/brief-compliance-check` | Before calling a feature done: check it against the brief. |

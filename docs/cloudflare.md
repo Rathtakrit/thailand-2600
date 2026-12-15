@@ -1,0 +1,25 @@
+# Cloudflare hosting and previews
+
+**Decision:** The site runs on Cloudflare Workers through OpenNext, which wraps the real Next.js build. A 2026-11-18 `vinext` check flagged `next-auth` as incompatible with Workers and `cacheComponents` as only partially supported.
+
+- **Domain:** `thailand2600.rathtakrit.com` (owner's domain for now; Pincassociation will pick and point the final domain later).
+- **Builds (Cloudflare Workers Builds):**
+  - `main` runs `npx opennextjs-cloudflare build` + `deploy` to update the live site.
+  - Other branches ("Branch previews") run `build` + `upload` to `https://<branch>-thailand-2600.rathtakrit.workers.dev`. Chosen over Cloudflare's `previews` block because `upload` reuses the live Worker's secrets and bindings instead of duplicating them in [wrangler.jsonc](../wrangler.jsonc).
+- **Access gate:** Cloudflare Access protects the live site and all preview links with an allow-list of two emails (stored only in the Cloudflare dashboard), a one-time email code, and a 24-hour session.
+- **Database:** Supabase Postgres in Tokyo (`ap-northeast-1`), schema in [drizzle/](../drizzle/).
+  - On Cloudflare (`STORAGE=r2`), [lib/db/index.ts](../lib/db/index.ts) connects via Hyperdrive (`HYPERDRIVE`, session pooler, caching off, free up to 100,000 queries/day) so connections stay warm near Tokyo and new posts/likes show immediately.
+  - `DATABASE_URL` (transaction pooler) is the fallback and is used by `npm run dev` and `npm run db:migrate`.
+  - Hosted queries create a per-request `pg` Pool (`maxUses: 1`) per [OpenNext's database guide](https://opennext.js.org/cloudflare/howtos/db). Row-level security is on with no policies so Supabase's public Data API cannot read tables (the app connects as owner).
+  - Without `DATABASE_URL` or `STORAGE=r2`, local dev uses embedded PGlite in `.data/`.
+- **Storage, cache, placement & bundle size:**
+  - Uploads use R2 bucket `thailand-2600-uploads` (`UPLOADS`); Next.js incremental/tag cache uses R2 bucket `thailand-2600-opennext-cache` (`NEXT_INC_CACHE_R2_BUCKET`).
+  - Smart Placement (`"placement": { "mode": "smart" }` in [wrangler.jsonc](../wrangler.jsonc)) runs uncached Worker work near Tokyo.
+  - [next.config.ts](../next.config.ts) excludes `@electric-sql/pglite` and aliases `@/lib/db/local` to [lib/db/local-stub.ts](../lib/db/local-stub.ts) on Cloudflare builds to stay well under the 3 MB free-plan compressed Worker limit.
+- **Dashboard secrets:** `DATABASE_URL`, `AUTH_SECRET`, `TOKENME_API_KEY` (shared with branch previews).
+- **Known limits:**
+  - Previews and the live site share one database and upload store; separate them before opening to the public.
+  - The hosted database starts empty (no auto-seed like local PGlite).
+  - Google/LINE OAuth callbacks are not configured per preview URL.
+  - Schema changes require `npm run db:migrate` against `DATABASE_URL` (with owner approval) before previews and live stay compatible.
+- **Commands:** `npm run cf:build`, `npm run cf:preview` (local Workers runtime), `npm run cf:deploy`.

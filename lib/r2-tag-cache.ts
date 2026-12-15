@@ -33,7 +33,7 @@ function parseTagValue(raw: string): TagRecord | null {
 
 /**
  * Strongly consistent tag cache stored in the existing R2 incremental cache bucket.
- * Ensures updateTag / revalidateTag invalidates "use cache" entries immediately across Workers
+ * Ensures updateTag / revalidateTag invalidates unstable_cache entries immediately across Workers
  * without provisioning a separate KV namespace or Durable Object class.
  */
 export class R2TagCache {

@@ -12,7 +12,8 @@ import { getLang } from "@/lib/session";
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
 
 export default async function Home() {
-  const [lang, beYear] = await Promise.all([getLang(), currentBeYear()]);
+  const lang = await getLang();
+  const beYear = currentBeYear();
   const stats = homeStats();
   const pitches = topPitches();
   const t = dict(lang);

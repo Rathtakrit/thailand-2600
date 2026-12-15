@@ -9,7 +9,7 @@ Turn the user's idea into decisions before anyone writes code. The user decides.
 No code is written at this step. Claude builds it later, one step at a time, once the brief is agreed.
 
 ## Before asking anything
-- Read the project's CLAUDE.md, AGENTS.md and any existing brief in `docs/briefs/`.
+- Read the project's AGENTS.md, `docs/`, and open GitHub Issues/PRs.
 - Make a list of what is **already decided** (stack, hosting, rules). Never ask about those again; quote them back
   in one line so the user can see they were picked up.
 - If the idea is a big change to something already decided, say so and ask whether to reopen that decision.
@@ -43,11 +43,10 @@ Rounds, in order:
 6. **Done means:** how the user will check each part, on phone and desktop.
 
 ## Write the brief
-- Save it as `docs/briefs/YYYY-MM-DD-<short-name>.md` in the project and commit it. Sections:
+- Save the decisions in a GitHub Issue (never commit new plan/brief files into the repo). Sections:
   Idea · Decisions (with date) · Open questions · Out of scope · Steps · Done means.
 - **Open questions** list everything still unknown. Each one names the steps it blocks. Unblocked steps can go ahead.
-- A decision that is a lasting project rule (for example a stack choice) also gets one dated line in the
-  project CLAUDE.md. Ask before editing CLAUDE.md.
+- A decision that is a lasting project rule (for example a stack choice) also gets one dated line in `AGENTS.md`. Ask before editing `AGENTS.md`.
 
 ## Split into steps
 - Each step is one small piece Claude can build and the user can check in one sitting, with its own "how to check".

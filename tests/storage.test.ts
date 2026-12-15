@@ -49,21 +49,21 @@ test("getStorage picks R2 when STORAGE=r2", () => {
 test("r2Storage rejects an unsafe key", async () => {
   const bytes = new Uint8Array([1, 2, 3]);
   await assert.rejects(() => r2Storage.put("../x", bytes), /Invalid storage key/);
-  await assert.rejects(() => r2Storage.get("../x"), /Invalid storage key/);
+  await assert.rejects(() => r2Storage.open("../x"), /Invalid storage key/);
   await assert.rejects(() => r2Storage.remove("../x"), /Invalid storage key/);
 });
 
-test("r2Storage puts, gets and removes through the UPLOADS binding", async () => {
+test("r2Storage puts, opens and removes through the UPLOADS binding", async () => {
   const bucket = fakeBucket();
   g[CF_CONTEXT] = { env: { UPLOADS: bucket }, cf: undefined, ctx: {} };
   const bytes = new Uint8Array([1, 2, 3]);
 
   await r2Storage.put(KEY, bytes);
-  assert.deepEqual(await r2Storage.get(KEY), bytes);
-  assert.equal(await r2Storage.get("notstored0000000"), null);
+  assert.deepEqual((await r2Storage.open(KEY))?.body, bytes);
+  assert.equal(await r2Storage.open("notstored0000000"), null);
 
   await r2Storage.remove(KEY);
-  assert.equal(await r2Storage.get(KEY), null);
+  assert.equal(await r2Storage.open(KEY), null);
 });
 
 test("r2Storage.open streams body, httpMetadata contentType, and httpEtag", async () => {
