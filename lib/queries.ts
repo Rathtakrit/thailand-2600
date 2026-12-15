@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import type { Lang } from "./content";
 import { getDb, schema } from "./db";
+import type { ProblemFilters } from "./problem-filters";
 import { finalScore, type Scores } from "./scoring";
 
 const { problems, solutions, comments, likes, votes, users, reviews, translations, reports } = schema;
@@ -16,7 +17,7 @@ const problemExcerpt = sql<string>`case when length(${problems.body}) > 220 then
 export const currentBeYear = () => new Date().getFullYear() + 543;
 
 const listProblemsSql = unstable_cache(
-  async (region: string, cat: string, sort: string) => {
+  async (regions: string[], cat: string, sort: string) => {
     const db = await getDb();
     const voteTotals = db
       .select({ problemId: votes.problemId, total: count().as("vote_count") })
@@ -30,7 +31,7 @@ const listProblemsSql = unstable_cache(
       .as("solution_totals");
     const seen = sql<number>`coalesce(${voteTotals.total}, 0)::int`;
     const sols = sql<number>`coalesce(${solutionTotals.total}, 0)::int`;
-    const where = and(region ? eq(problems.region, region) : undefined, cat ? eq(problems.cat, cat) : undefined);
+    const where = and(regions.length ? inArray(problems.region, regions) : undefined, cat ? eq(problems.cat, cat) : undefined);
     const order = sort === "seen" ? desc(seen) : sort === "sol" ? desc(sols) : desc(problems.createdAt);
     return db
       .select({
@@ -49,19 +50,13 @@ const listProblemsSql = unstable_cache(
   { tags: ["problems"], revalidate: CACHE_REVALIDATE },
 );
 
-export async function listProblems(filter: { region?: string; cat?: string; sort?: string }) {
-  const region = filter.region ?? "";
-  const cat = filter.cat ?? "";
-  const sort = filter.sort ?? "new";
-  // Reuse one cached unfiltered list across every region/category/sort click while the whole
-  // catalog fits inside the page limit, avoiding 200+ cold per-filter cache keys.
-  const all = await listProblemsSql("", "", "new");
-  const totalAll = all[0]?.total ?? 0;
-  if (totalAll > PROBLEM_LIST_LIMIT && (region || cat || sort !== "new")) {
-    return listProblemsSql(region, cat, sort);
+export async function listProblems({ regions, cat, sort }: ProblemFilters) {
+  const all = await listProblemsSql([], "", "new");
+  if ((all[0]?.total ?? 0) > PROBLEM_LIST_LIMIT) {
+    return regions.length || cat || sort !== "new" ? listProblemsSql(regions, cat, sort) : all;
   }
-  let rows = region || cat
-    ? all.filter((p) => (!region || p.region === region) && (!cat || p.cat === cat))
+  let rows = regions.length || cat
+    ? all.filter((p) => (!regions.length || regions.includes(p.region)) && (!cat || p.cat === cat))
     : all;
   if (sort === "seen") {
     rows = [...rows].sort((a, b) => b.seen - a.seen || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
