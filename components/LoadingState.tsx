@@ -1,15 +1,6 @@
-import type { ReactNode } from "react";
 import { CATS, CRITERIA, dict, REGIONS, type Lang } from "@/lib/content";
 
-const labelKeys = {
-  home: "loadingHome",
-  about: "loadingAbout",
-  new: "loadingNew",
-  problems: "loadingProblems",
-  problem: "loadingProblem",
-  solutions: "loadingSolutions",
-  gallery: "loadingSolutions",
-} as const;
+type LoadingSection = "home" | "about" | "new" | "problems" | "problem" | "solutions" | "gallery" | "moderate" | "signin";
 
 function Lines({ count }: { count: number }) {
   return (
@@ -23,14 +14,13 @@ function LoadingCopy({ en, th }: { en: string; th: string }) {
   return <span className="loading-copy"><span lang="en">{en}</span><span lang="th">{th}</span></span>;
 }
 
-function HomeSkeleton({ status }: { status: ReactNode }) {
+function HomeSkeleton() {
   return (
-    <>
-      <section className="intro loading-intro">
+    <div aria-busy="true">
+      <section className="intro loading-intro" aria-hidden="true">
         <svg className="loading-room" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <g className="loading-shape"><rect x="190" y="120" width="260" height="160" rx="8" /></g>
         </svg>
-        {status}
       </section>
       <div className="hero loading-hero" aria-hidden="true">
         <div className="wrap heroin">
@@ -66,16 +56,15 @@ function HomeSkeleton({ status }: { status: ReactNode }) {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
-function AboutSkeleton({ status }: { status: ReactNode }) {
+function AboutSkeleton() {
   return (
-    <div className="pav">
+    <div className="pav" aria-busy="true">
       <div className="garden-loading">
         <div className="loading-shape" aria-hidden="true" />
-        {status}
       </div>
       <div className="wrap page about loading-about">
         <header className="abouthead">
@@ -114,13 +103,12 @@ function AboutSkeleton({ status }: { status: ReactNode }) {
   );
 }
 
-function NewSkeleton({ status }: { status: ReactNode }) {
+function NewSkeleton() {
   return (
-    <div className="wrap page">
+    <div className="wrap page" aria-busy="true">
       <div className="form problem-form loading-form">
         <div className="loading-heading">
           <span className="loading-shape loading-title" aria-hidden="true" />
-          {status}
         </div>
         <div className="field" aria-hidden="true">
           <span className="loading-shape loading-tag" />
@@ -157,14 +145,13 @@ function NewSkeleton({ status }: { status: ReactNode }) {
   );
 }
 
-function ProblemsSkeleton({ status }: { status: ReactNode }) {
+function ProblemsSkeleton() {
   return (
     <>
       <div className="toolbar loading-toolbar">
         <div className="loading-heading">
           <span className="loading-shape loading-title" aria-hidden="true" />
           <span className="loading-shape loading-count" aria-hidden="true" />
-          {status}
         </div>
         <div className="list-menus" aria-hidden="true">
           <span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" />
@@ -187,12 +174,11 @@ function ProblemsSkeleton({ status }: { status: ReactNode }) {
   );
 }
 
-function SolutionsSkeleton({ status }: { status?: ReactNode }) {
+function SolutionsSkeleton() {
   return (
-    <div className="problem-solutions loading-solutions">
+    <div className="problem-solutions loading-solutions" aria-busy="true">
       <div className="solutions-heading loading-heading">
         <span className="loading-shape loading-title" aria-hidden="true" />
-        {status}
       </div>
       {[0, 1].map((i) => (
         <div className="sol" aria-hidden="true" key={i}>
@@ -218,12 +204,11 @@ function SolutionsSkeleton({ status }: { status?: ReactNode }) {
   );
 }
 
-function ProblemSkeleton({ status }: { status: ReactNode }) {
+function ProblemSkeleton() {
   return (
     <>
       <div className="back loading-heading">
         <span className="loading-shape loading-tag" aria-hidden="true" />
-        {status}
       </div>
       <div className="problem-layout" aria-hidden="true">
         <div className="phead loading-phead">
@@ -244,13 +229,12 @@ function ProblemSkeleton({ status }: { status: ReactNode }) {
   );
 }
 
-function GallerySkeleton({ status }: { status: ReactNode }) {
+function GallerySkeleton() {
   return (
     <>
       <div className="pagehead loading-gallery">
         <div className="loading-heading">
           <span className="loading-shape loading-title" aria-hidden="true" />
-          {status}
         </div>
         <span className="loading-shape loading-excerpt" aria-hidden="true" />
       </div>
@@ -270,21 +254,84 @@ function GallerySkeleton({ status }: { status: ReactNode }) {
   );
 }
 
-export default function LoadingState({ section, lang }: { section: keyof typeof labelKeys; lang?: Lang }) {
-  const key = labelKeys[section];
-  const status = (
-    <p className="loading-label" role="status" lang={lang}>
-      <span lang="en">{dict("en")[key]}</span><span lang="th">{dict("th")[key]}</span>
-    </p>
-  );
-  if (section === "home") return <HomeSkeleton status={status} />;
-  if (section === "about") return <AboutSkeleton status={status} />;
-  if (section === "new") return <NewSkeleton status={status} />;
-  if (section === "solutions") return <SolutionsSkeleton status={status} />;
-  if (section === "problems") return <div className="wrap"><ProblemsSkeleton status={status} /></div>;
+function ModerateSkeleton() {
   return (
-    <div className="wrap page">
-      {section === "problem" ? <ProblemSkeleton status={status} /> : <GallerySkeleton status={status} />}
+    <div className="wrap page" aria-busy="true">
+      <div className="pagehead" aria-hidden="true">
+        <span className="loading-shape loading-moderate-heading" />
+        <span className="loading-shape loading-excerpt" />
+      </div>
+      <div className="loading-moderate-list" aria-hidden="true">
+        {[0, 1].map((i) => (
+          <article className="sol" key={i}>
+            <div className="loading-moderate-copy">
+              <span className="loading-shape loading-title" />
+              <span className="loading-shape loading-moderate-meta" />
+            </div>
+            <div className="loading-shape loading-picture" />
+            <div className="loading-moderate-actions">
+              <span className="loading-shape loading-action" />
+              <span className="loading-shape loading-action" />
+            </div>
+          </article>
+        ))}
+      </div>
+      <section className="loading-moderate-feedback" aria-hidden="true">
+        <span className="loading-shape loading-moderate-heading" />
+        <div className="sol"><span className="loading-shape loading-title" /><Lines count={2} /></div>
+      </section>
     </div>
+  );
+}
+
+function SignInSkeleton() {
+  return (
+    <div className="signin" aria-busy="true">
+      <div className="wrap signin-layout">
+        <div className="signin-stage" aria-hidden="true">
+          <div className="signin-ticket loading-signin-ticket">
+            <div className="signin-ticket-body">
+              <span className="loading-shape loading-signin-ticket-title" />
+              <div className="signin-ticket-route"><span className="loading-shape loading-signin-route" /><span className="loading-shape loading-signin-arrow" /><span className="loading-shape loading-signin-route" /></div>
+              <div className="signin-ticket-fields"><span className="loading-shape loading-signin-field" /><span className="loading-shape loading-signin-field" /><span className="loading-shape loading-signin-field" /></div>
+            </div>
+            <div className="signin-ticket-stub"><div className="loading-shape loading-signin-stub-title" /><span /></div>
+          </div>
+        </div>
+        <div className="signin-panel" aria-hidden="true">
+          <span className="loading-shape loading-signin-heading" />
+          <span className="loading-shape loading-signin-lede" />
+          <span className="loading-shape loading-signin-provider" />
+          <span className="loading-shape loading-signin-provider" />
+          <div className="signin-notes"><span className="loading-shape loading-signin-note" /><span className="loading-shape loading-signin-note" /></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Skeleton({ section }: { section: LoadingSection }) {
+  if (section === "home") return <HomeSkeleton />;
+  if (section === "about") return <AboutSkeleton />;
+  if (section === "new") return <NewSkeleton />;
+  if (section === "solutions") return <SolutionsSkeleton />;
+  if (section === "problems") return <div className="wrap" aria-busy="true"><ProblemsSkeleton /></div>;
+  if (section === "moderate") return <ModerateSkeleton />;
+  if (section === "signin") return <SignInSkeleton />;
+  return (
+    <div className="wrap page" aria-busy="true">
+      {section === "problem" ? <ProblemSkeleton /> : <GallerySkeleton />}
+    </div>
+  );
+}
+
+export default function LoadingState({ section, lang }: { section: LoadingSection; lang?: Lang }) {
+  return (
+    <>
+      <span className="sr-only" role="status" lang={lang}>
+        <span lang="en">Loading</span><span lang="th">กำลังโหลด</span>
+      </span>
+      <Skeleton section={section} />
+    </>
   );
 }
