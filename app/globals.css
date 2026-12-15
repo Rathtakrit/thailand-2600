@@ -690,6 +690,7 @@ textarea { min-height: 150px; resize: vertical; }
 .signin-stage { display: grid; place-items: center; container-type: inline-size; perspective: 1100px; }
 .signin-ticket {
   position: relative;
+  pointer-events: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 24%;
   width: min(100%, 530px);
@@ -740,6 +741,7 @@ textarea { min-height: 150px; resize: vertical; }
   background: radial-gradient(ellipse at var(--ticket-light, 15% 15%), color-mix(in srgb, white 9%, transparent), transparent 60%);
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .signin-stage::after { content: ""; position: absolute; inset: -16px; }
   .signin-ticket { transform: rotateX(var(--ticket-rx, 7deg)) rotateY(var(--ticket-ry, -12deg)); transition: transform 140ms ease-out; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: none) {
