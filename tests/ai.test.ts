@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { aiEnabled, judgePitch, translateFields } from "../lib/ai.ts";
 import { CRIT_KEYS } from "../lib/scoring.ts";
 
-const envKeys = ["TOKENME_API_KEY", "TOKENME_MODEL", "TOKENME_BASE_URL"] as const;
+const envKeys = ["AI_API_KEY", "AI_MODEL", "AI_BASE_URL"] as const;
 const previous = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
-process.env.TOKENME_API_KEY = "test";
-delete process.env.TOKENME_MODEL;
-delete process.env.TOKENME_BASE_URL;
+process.env.AI_API_KEY = "test";
+delete process.env.AI_MODEL;
+delete process.env.AI_BASE_URL;
 after(() => {
   for (const k of envKeys) {
     if (previous[k] === undefined) delete process.env[k];
@@ -54,15 +54,15 @@ test("judgePitch throws on invalid JSON", async () => {
 test("HTTP errors include the status but not the key or response body", async () => {
   await assert.rejects(judgePitch(input, reply("test", "stop", 500)), (err: unknown) => {
     assert.ok(err instanceof Error);
-    assert.match(err.message, /500/);
-    assert.ok(!err.message.includes(process.env.TOKENME_API_KEY!));
+    assert.equal(err.message, "AI request failed (HTTP 500)");
+    assert.ok(!err.message.includes(process.env.AI_API_KEY!));
     return true;
   });
 });
 
 test("the request sends the model, JSON format, key, prompts and timeout signal", async () => {
   const fake: typeof fetch = async (url, options) => {
-    assert.equal(url, "https://api.tokenme.limited/api/v1/chat/completions");
+    assert.equal(url, "https://api.deepseek.com/chat/completions");
     assert.equal(options?.method, "POST");
     const headers = new Headers(options?.headers);
     assert.equal(headers.get("Authorization"), "Bearer test");
@@ -70,7 +70,7 @@ test("the request sends the model, JSON format, key, prompts and timeout signal"
     assert.ok(options?.signal instanceof AbortSignal);
     assert.equal(options.signal.aborted, false);
     const body = JSON.parse(String(options.body));
-    assert.equal(body.model, "deepseek-ai/deepseek-v4.1-flash-1017");
+    assert.equal(body.model, "deepseek-flash");
     assert.deepEqual(body.response_format, { type: "json_object" });
     assert.equal(body.max_tokens, 16000);
     assert.deepEqual(body.messages.map((m: { role: string }) => m.role), ["system", "user"]);
@@ -80,6 +80,21 @@ test("the request sends the model, JSON format, key, prompts and timeout signal"
     return reply()(url, options);
   };
   await judgePitch(input, fake);
+});
+
+test("translation uses the configured AI base URL and model", async () => {
+  process.env.AI_BASE_URL = "https://example.test/v1";
+  process.env.AI_MODEL = "custom-model";
+  try {
+    await translateFields({ title: "Original" }, "th", async (url, options) => {
+      assert.equal(url, "https://example.test/v1/chat/completions");
+      assert.equal(JSON.parse(String(options?.body)).model, "custom-model");
+      return reply("{}")(url, options);
+    });
+  } finally {
+    delete process.env.AI_BASE_URL;
+    delete process.env.AI_MODEL;
+  }
 });
 
 test("translateFields keeps input keys and uses originals for empty or missing values", async () => {
@@ -96,12 +111,12 @@ test("translateFields throws when the translation is cut off", async () => {
   await assert.rejects(translateFields({ title: "Original" }, "th", reply("", "length")), /Translation was cut off before it finished/);
 });
 
-test("aiEnabled is off without a TokenMe key", () => {
-  delete process.env.TOKENME_API_KEY;
+test("aiEnabled is off without an AI key", () => {
+  delete process.env.AI_API_KEY;
   try {
     assert.equal(aiEnabled(), false);
   } finally {
-    process.env.TOKENME_API_KEY = "test";
+    process.env.AI_API_KEY = "test";
   }
   assert.equal(aiEnabled(), true);
 });

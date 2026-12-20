@@ -1,23 +1,23 @@
 import { CRITERIA, type Lang } from "./content.ts";
 import { clampScore, CRIT_KEYS, type Verdict } from "./scoring.ts";
 
-/** The judge and translator run only when a TokenMe key is configured. */
-export const aiEnabled = () => !!process.env.TOKENME_API_KEY;
+/** The judge and translator run only when an AI key is configured. */
+export const aiEnabled = () => !!process.env.AI_API_KEY;
 
 async function chat(system: string, user: string, maxTokens: number, fetchFn: typeof fetch = fetch) {
-  const base = process.env.TOKENME_BASE_URL || "https://api.tokenme.limited/api/v1";
+  const base = process.env.AI_BASE_URL || "https://api.deepseek.com";
   const res = await fetchFn(`${base}/chat/completions`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.TOKENME_API_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${process.env.AI_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: process.env.TOKENME_MODEL || "deepseek-ai/deepseek-v4.1-flash-1017",
+      model: process.env.AI_MODEL || "deepseek-flash",
       messages: [{ role: "system", content: system }, { role: "user", content: user }],
       max_tokens: maxTokens,
       response_format: { type: "json_object" },
     }),
     signal: AbortSignal.timeout(60_000),
   });
-  if (!res.ok) throw new Error(`TokenMe request failed (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(`AI request failed (HTTP ${res.status})`);
   return await res.json() as { choices: { message: { content: string }; finish_reason: string }[]; model: string };
 }
 
