@@ -16,7 +16,7 @@
   - Uploads use R2 bucket `thailand-2600-uploads` (`UPLOADS`); Next.js incremental/tag cache uses R2 bucket `thailand-2600-opennext-cache` (`NEXT_INC_CACHE_R2_BUCKET`).
   - Smart Placement (`"placement": { "mode": "smart" }` in [wrangler.jsonc](../wrangler.jsonc)) runs uncached Worker work near Tokyo.
   - [next.config.ts](../next.config.ts) excludes `@electric-sql/pglite` and aliases `@/lib/db/local` to [lib/db/local-stub.ts](../lib/db/local-stub.ts) on Cloudflare builds to stay well under the 3 MB free-plan compressed Worker limit.
-- **Dashboard secrets:** `DATABASE_URL`, `AUTH_SECRET`, `TOKENME_API_KEY` (shared with branch previews).
+- **Dashboard secrets:** `DATABASE_URL`, `AUTH_SECRET`, `AI_API_KEY` for DeepSeek (shared with branch previews).
 - **Known limits:**
   - Previews and the live site share one database and upload store; separate them before opening to the public.
   - The hosted database starts empty (no auto-seed like local PGlite).
