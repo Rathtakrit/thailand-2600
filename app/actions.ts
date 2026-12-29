@@ -113,7 +113,6 @@ export async function createSolution(form: FormData) {
   const wantedImage = text(form, "imageId", 40) || null;
   const wantedModel = text(form, "modelId", 40) || null;
   const db = await getDb();
-  // Verify account, problem, and owned uploads in a single SQL roundtrip.
   const [state] = (await db.execute<{ has_user: boolean; has_problem: boolean; image_id: string | null; model_id: string | null }>(sql`
     select
       exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,

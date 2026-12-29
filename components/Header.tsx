@@ -2,7 +2,6 @@ import Link from "next/link";
 import { setLang, signOutNow } from "@/app/actions";
 import { getContext } from "@/lib/session";
 import NavTabs from "./NavTabs";
-import DocumentLang from "./DocumentLang";
 import { SignInLink } from "./SignInLink";
 import TabBar from "./TabBar";
 import BrandMark from "./BrandMark";
@@ -23,7 +22,6 @@ export default async function Header() {
   return (
     <>
       <header className="top">
-        <DocumentLang lang={lang} />
         <div className="wrap topin">
           <Link className="brand" href="/" draggable={false}><BrandMark /></Link>
           <NavTabs {...tabs} />

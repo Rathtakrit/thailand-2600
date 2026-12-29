@@ -199,7 +199,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
           <p className="muted">{t.firstPitch}</p>
           <PitchButton signIn={userId ? undefined : signIn} t={t} />
         </div>}
-        {ordered.map(({ s, status, final, rank }) => {
+        {ordered.map(({ s, status, final, rank }, index) => {
           const cs = commentsBySolution.get(s.id) ?? [];
           const isLiked = liked.has(s.id);
           const sTr = pick("solution", s.id);
@@ -219,7 +219,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                   </div>
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {s.imageId ? <img className="vis" src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading="lazy" decoding="async" /> : null}
+                {s.imageId ? <img className="vis" src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : undefined} decoding="async" /> : null}
                 {s.modelId ? <ModelView src={fileUrl(s.modelId)} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
                 <p className="prose">{sTr?.body ?? s.body}</p>
               </div>
