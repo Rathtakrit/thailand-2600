@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clampScore, finalScore, AI_WEIGHT, CRIT_KEYS } from "../lib/scoring.ts";
+import { clampScore, finalScore, finalScoreFromSums, AI_WEIGHT, CRIT_KEYS } from "../lib/scoring.ts";
 
 test("clampScore keeps scores between 0 and 10 and rounds them", () => {
   assert.equal(clampScore(11), 10);
@@ -41,4 +41,26 @@ test("AI counts as AI_WEIGHT votes: AI 10 and one review 0 gives 7.5", () => {
   for (const k of CRIT_KEYS) assert.equal(final.by[k], expected);
   assert.equal(final.total, expected * CRIT_KEYS.length);
   assert.equal(final.total, 45);
+});
+
+test("finalScoreFromSums matches finalScore for AI, people, and combined scores", () => {
+  const ai = { impact: 9, feasible: 7, equity: 8, sustain: 6, evidence: 5, hope: 10 };
+  const reviews = [
+    { impact: 4, feasible: 8, equity: 6, sustain: 7, evidence: 9, hope: 3 },
+    { impact: 10, feasible: 2, equity: 8, sustain: 5, evidence: 4, hope: 7 },
+  ];
+  const sums = {
+    people: 2,
+    impact: 14,
+    feasible: 10,
+    equity: 14,
+    sustain: 12,
+    evidence: 13,
+    hope: 10,
+  };
+  assert.equal(finalScoreFromSums(null, null), null);
+  assert.equal(finalScoreFromSums(null, { ...sums, people: 0 }), null);
+  assert.deepEqual(finalScoreFromSums(ai, null), finalScore(ai, []));
+  assert.deepEqual(finalScoreFromSums(null, sums), finalScore(null, reviews));
+  assert.deepEqual(finalScoreFromSums(ai, sums), finalScore(ai, reviews));
 });

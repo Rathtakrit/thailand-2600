@@ -15,7 +15,7 @@ import { CATS, CRITERIA, label, REGIONS, type Dict, type Lang } from "@/lib/cont
 import { fileUrl } from "@/lib/files";
 import { getProblemSolutions, getPublicProblemHeader, getUserProblemState } from "@/lib/queries";
 import LoadingState from "@/components/LoadingState";
-import { finalScore } from "@/lib/scoring";
+import { finalScoreFromSums } from "@/lib/scoring";
 import { fmtDate, getContext } from "@/lib/session";
 
 const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
@@ -161,11 +161,11 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
   data: ReturnType<typeof getProblemSolutions>;
 }) {
   const { lang, t, userId } = context;
-  const { sols, comments, liked, reviewsBy, myReviews, tr, reported } = await data;
+  const { sols, comments, liked, reviewSums, myReviews, tr, reported } = await data;
   const canAsk = ai && !!userId;
   const pick = (kind: string, rid: string) => (showOrig ? undefined : tr.get(`${kind}:${rid}`));
   const ranked = sols
-    .map((s) => ({ s, status: s.status, final: finalScore(s.ai?.scores, reviewsBy.get(s.id) ?? []) }))
+    .map((s) => ({ s, status: s.status, final: finalScoreFromSums(s.ai?.scores, reviewSums.get(s.id)) }))
     .sort((a, b) => (b.final?.total ?? -1) - (a.final?.total ?? -1) || b.s.likes - a.s.likes);
   const ordered = ranked.map((entry, index) => ({ ...entry, rank: index + 1 }));
   if (newest) ordered.sort((a, b) => b.s.createdAt.getTime() - a.s.createdAt.getTime());

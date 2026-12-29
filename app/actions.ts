@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq, gte, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -72,15 +72,25 @@ export async function signOutNow() {
 }
 
 export async function sendFeedback(form: FormData) {
-  const authorId = await requireUser("/about");
+  const { id: authorId, staleRedirect } = await requireSession("/about");
   const body = text(form, "body", 2000);
   if (body.length < 10) redirect("/about?feedback=short#feedback");
   const db = await getDb();
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [{ total }] = await db.select({ total: count() }).from(feedback)
-    .where(and(eq(feedback.authorId, authorId), gte(feedback.createdAt, since)));
-  if (total >= 5) redirect("/about?feedback=limit#feedback");
-  await db.insert(feedback).values({ id: newId("f"), body, authorId });
+  const feedbackId = newId("f");
+  const [state] = (await db.execute<{ has_user: boolean; total: number }>(sql`
+    with u as (select 1 from ${schema.users} where ${schema.users.id} = ${authorId}),
+    recent as (select count(*)::int as total from ${feedback} where ${feedback.authorId} = ${authorId} and ${feedback.createdAt} >= ${since}),
+    ins as (
+      insert into ${feedback} (id, body, author_id)
+      select ${feedbackId}, ${body}, ${authorId}
+      where exists (select 1 from u) and (select total from recent) < 5
+      returning 1
+    )
+    select exists(select 1 from u) as has_user, (select total from recent) as total
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
+  if (state.total >= 5) redirect("/about?feedback=limit#feedback");
   redirect("/about?feedback=sent#feedback");
 }
 
@@ -97,23 +107,24 @@ export async function createProblem(form: FormData) {
 }
 
 export async function createSolution(form: FormData) {
-  const userId = await requireUser(() => actionPath(form));
+  const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const problemId = text(form, "problemId", 40), title = text(form, "title", 160), body = text(form, "body", 4000);
   if (title.length < 6 || body.length < 60) return;
+  const wantedImage = text(form, "imageId", 40) || null;
+  const wantedModel = text(form, "modelId", 40) || null;
   const db = await getDb();
-  // A picture or 3D model must be one this person uploaded, and of the right kind.
-  const ownFile = async (field: string, kind: string) => {
-    const wanted = text(form, field, 40);
-    if (!wanted) return null;
-    const [row] = await db.select({ id: files.id }).from(files).where(and(eq(files.id, wanted), eq(files.ownerId, userId), eq(files.kind, kind)));
-    return row?.id ?? null;
-  };
-  const [[p], imageId, modelId] = await Promise.all([
-    db.select({ id: problems.id }).from(problems).where(eq(problems.id, problemId)),
-    ownFile("imageId", "image"),
-    ownFile("modelId", "model"),
-  ]);
-  if (!p) return;
+  // Verify account, problem, and owned uploads in a single SQL roundtrip.
+  const [state] = (await db.execute<{ has_user: boolean; has_problem: boolean; image_id: string | null; model_id: string | null }>(sql`
+    select
+      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
+      exists(select 1 from ${problems} where ${problems.id} = ${problemId}) as has_problem,
+      case when ${wantedImage}::text is not null then (select ${files.id} from ${files} where ${files.id} = ${wantedImage} and ${files.ownerId} = ${userId} and ${files.kind} = 'image') else null end as image_id,
+      case when ${wantedModel}::text is not null then (select ${files.id} from ${files} where ${files.id} = ${wantedModel} and ${files.ownerId} = ${userId} and ${files.kind} = 'model') else null end as model_id
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
+  if (!state.has_problem) return;
+  const imageId = state.image_id;
+  const modelId = state.model_id;
   const id = newId("s");
   // The verdict is written after the response is sent; the page shows "reading" until it lands.
   const judgeNow = aiEnabled() && (await takeAiTurn(userId, "judge"));
@@ -130,16 +141,24 @@ export async function createSolution(form: FormData) {
 
 /** The author can ask for a verdict when a pitch has none (judge was off, failed, or the daily limit was hit). */
 export async function askJudge(form: FormData) {
-  const userId = await requireUser(() => actionPath(form));
+  const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const id = text(form, "solutionId", 40);
   const db = await getDb();
-  const [s] = await db.select().from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));
-  if (!s || s.aiStatus === "done" || !aiEnabled()) return;
-  if (s.aiStatus === "pending" && s.aiAt && Date.now() - s.aiAt.getTime() < 3 * 60 * 1000) return;
-  if (!(await takeAiTurn(userId, "judge"))) redirect(`/p/${s.problemId}?limit=1`);
+  const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null; ai_status: string | null; ai_at: string | Date | null }>(sql`
+    select
+      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
+      s.problem_id, s.ai_status, s.ai_at
+    from (select 1) _
+    left join ${solutions} s on s.id = ${id} and s.author_id = ${userId}
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
+  if (!state.problem_id || state.ai_status === "done" || !aiEnabled()) return;
+  const aiAt = state.ai_at ? new Date(state.ai_at) : null;
+  if (state.ai_status === "pending" && aiAt && Date.now() - aiAt.getTime() < 3 * 60 * 1000) return;
+  if (!(await takeAiTurn(userId, "judge"))) redirect(`/p/${state.problem_id}?limit=1`);
   await db.update(solutions).set({ aiStatus: "pending", aiAt: new Date() }).where(eq(solutions.id, id));
   after(() => runJudge(id));
-  updateTag(`problem:${s.problemId}`);
+  updateTag(`problem:${state.problem_id}`);
   refresh();
 }
 
@@ -147,16 +166,22 @@ export async function askJudge(form: FormData) {
 export async function saveReview(form: FormData) {
   const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
+  const scores = Object.fromEntries(CRIT_KEYS.map((k) => [k, clampScore(form.get(k))])) as Scores;
   const db = await getDb();
   const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null }>(sql`
-    select
-      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
-      (select ${solutions.problemId} from ${solutions} where ${solutions.id} = ${solutionId}) as problem_id
+    with u as (select 1 from ${schema.users} where ${schema.users.id} = ${userId}),
+    s as (select ${solutions.problemId} as problem_id from ${solutions} where ${solutions.id} = ${solutionId}),
+    ins as (
+      insert into ${reviews} (user_id, solution_id, scores)
+      select ${userId}, ${solutionId}, ${JSON.stringify(scores)}::jsonb
+      where exists (select 1 from u) and exists (select 1 from s)
+      on conflict (user_id, solution_id) do update set scores = excluded.scores, created_at = now()
+      returning 1
+    )
+    select exists(select 1 from u) as has_user, (select problem_id from s) as problem_id
   `)).rows;
   if (!state?.has_user) await staleRedirect();
   if (!state.problem_id) return;
-  const scores = Object.fromEntries(CRIT_KEYS.map((k) => [k, clampScore(form.get(k))])) as Scores;
-  await db.insert(reviews).values({ userId, solutionId, scores }).onConflictDoUpdate({ target: [reviews.userId, reviews.solutionId], set: { scores, createdAt: new Date() } });
   updateTag(`problem:${state.problem_id}`);
   updateTag("top-pitches");
   updateTag("visuals");
@@ -207,15 +232,21 @@ export async function addComment(form: FormData) {
   const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40), body = text(form, "body", 600);
   if (!body) return;
+  const commentId = newId("c");
   const db = await getDb();
   const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null }>(sql`
-    select
-      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
-      (select ${solutions.problemId} from ${solutions} where ${solutions.id} = ${solutionId}) as problem_id
+    with u as (select 1 from ${schema.users} where ${schema.users.id} = ${userId}),
+    s as (select ${solutions.problemId} as problem_id from ${solutions} where ${solutions.id} = ${solutionId}),
+    ins as (
+      insert into ${comments} (id, solution_id, body, author_id)
+      select ${commentId}, ${solutionId}, ${body}, ${userId}
+      where exists (select 1 from u) and exists (select 1 from s)
+      returning 1
+    )
+    select exists(select 1 from u) as has_user, (select problem_id from s) as problem_id
   `)).rows;
   if (!state?.has_user) await staleRedirect();
   if (!state.problem_id) return;
-  await db.insert(comments).values({ id: newId("c"), solutionId, body, authorId: userId });
   updateTag(`problem:${state.problem_id}`);
   refresh();
 }
@@ -224,17 +255,27 @@ export async function toggleLike(form: FormData) {
   const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
   const db = await getDb();
-  const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null; had: boolean }>(sql`
-    select
-      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
-      (select ${solutions.problemId} from ${solutions} where ${solutions.id} = ${solutionId}) as problem_id,
-      exists(select 1 from ${likes} where ${likes.userId} = ${userId} and ${likes.solutionId} = ${solutionId}) as had
+  const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null }>(sql`
+    with u as (select 1 from ${schema.users} where ${schema.users.id} = ${userId}),
+    s as (select ${solutions.problemId} as problem_id from ${solutions} where ${solutions.id} = ${solutionId}),
+    del as (
+      delete from ${likes}
+      where ${likes.userId} = ${userId} and ${likes.solutionId} = ${solutionId}
+        and exists (select 1 from u) and exists (select 1 from s)
+      returning 1
+    ),
+    ins as (
+      insert into ${likes} (user_id, solution_id)
+      select ${userId}, ${solutionId}
+      where exists (select 1 from u) and exists (select 1 from s)
+        and not exists (select 1 from del)
+      on conflict do nothing
+      returning 1
+    )
+    select exists(select 1 from u) as has_user, (select problem_id from s) as problem_id
   `)).rows;
   if (!state?.has_user) await staleRedirect();
   if (!state.problem_id) return;
-  const mine = and(eq(likes.userId, userId), eq(likes.solutionId, solutionId));
-  if (state.had) await db.delete(likes).where(mine);
-  else await db.insert(likes).values({ userId, solutionId }).onConflictDoNothing();
   updateTag(`problem:${state.problem_id}`);
   updateTag("visuals");
   refresh();
@@ -244,17 +285,27 @@ export async function toggleVote(form: FormData) {
   const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const problemId = text(form, "problemId", 40);
   const db = await getDb();
-  const [state] = (await db.execute<{ has_user: boolean; has_problem: boolean; had: boolean }>(sql`
-    select
-      exists(select 1 from ${schema.users} where ${schema.users.id} = ${userId}) as has_user,
-      exists(select 1 from ${problems} where ${problems.id} = ${problemId}) as has_problem,
-      exists(select 1 from ${votes} where ${votes.userId} = ${userId} and ${votes.problemId} = ${problemId}) as had
+  const [state] = (await db.execute<{ has_user: boolean; has_problem: boolean }>(sql`
+    with u as (select 1 from ${schema.users} where ${schema.users.id} = ${userId}),
+    p as (select 1 from ${problems} where ${problems.id} = ${problemId}),
+    del as (
+      delete from ${votes}
+      where ${votes.userId} = ${userId} and ${votes.problemId} = ${problemId}
+        and exists (select 1 from u) and exists (select 1 from p)
+      returning 1
+    ),
+    ins as (
+      insert into ${votes} (user_id, problem_id)
+      select ${userId}, ${problemId}
+      where exists (select 1 from u) and exists (select 1 from p)
+        and not exists (select 1 from del)
+      on conflict do nothing
+      returning 1
+    )
+    select exists(select 1 from u) as has_user, exists(select 1 from p) as has_problem
   `)).rows;
   if (!state?.has_user) await staleRedirect();
   if (!state.has_problem) return;
-  const mine = and(eq(votes.userId, userId), eq(votes.problemId, problemId));
-  if (state.had) await db.delete(votes).where(mine);
-  else await db.insert(votes).values({ userId, problemId }).onConflictDoNothing();
   updateTag(`problem:${problemId}`);
   updateTag("problems");
   refresh();
@@ -305,12 +356,22 @@ export async function removeOwn(form: FormData) {
 
 /** Any signed-in person can report a solution's picture or 3D model, once. */
 export async function reportVisual(form: FormData) {
-  const userId = await requireUser(() => actionPath(form));
+  const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
   const db = await getDb();
-  const [s] = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(eq(solutions.id, solutionId));
-  if (!s || (!s.imageId && !s.modelId)) return;
-  await db.insert(reports).values({ solutionId, reporterId: userId }).onConflictDoNothing();
+  const [state] = (await db.execute<{ has_user: boolean }>(sql`
+    with u as (select 1 from ${schema.users} where ${schema.users.id} = ${userId}),
+    s as (select 1 from ${solutions} where ${solutions.id} = ${solutionId} and (${solutions.imageId} is not null or ${solutions.modelId} is not null)),
+    ins as (
+      insert into ${reports} (solution_id, reporter_id)
+      select ${solutionId}, ${userId}
+      where exists (select 1 from u) and exists (select 1 from s)
+      on conflict do nothing
+      returning 1
+    )
+    select exists(select 1 from u) as has_user
+  `)).rows;
+  if (!state?.has_user) await staleRedirect();
   refresh();
 }
 

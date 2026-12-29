@@ -24,16 +24,27 @@ export const AI_WEIGHT = 3;
 
 export type Final = { by: Scores; total: number; people: number; hasAi: boolean };
 
-export function finalScore(ai: Scores | null | undefined, reviews: Scores[]): Final | null {
-  if (!ai && reviews.length === 0) return null;
+export type ReviewSums = Scores & { people: number };
+
+export function finalScoreFromSums(ai: Scores | null | undefined, rev: ReviewSums | null | undefined): Final | null {
+  const people = rev?.people ?? 0;
+  if (!ai && people === 0) return null;
   const by = {} as Scores;
   let total = 0;
+  const weight = (ai ? AI_WEIGHT : 0) + people;
   for (const k of CRIT_KEYS) {
-    let sum = 0, weight = 0;
-    if (ai) { sum += clampScore(ai[k]) * AI_WEIGHT; weight += AI_WEIGHT; }
-    for (const r of reviews) { sum += clampScore(r[k]); weight += 1; }
+    const sum = (ai ? clampScore(ai[k]) * AI_WEIGHT : 0) + (rev ? rev[k] : 0);
     by[k] = weight ? sum / weight : 0;
     total += by[k];
   }
-  return { by, total, people: reviews.length, hasAi: !!ai };
+  return { by, total, people, hasAi: !!ai };
+}
+
+export function finalScore(ai: Scores | null | undefined, reviews: Scores[]): Final | null {
+  if (!ai && reviews.length === 0) return null;
+  const rev = { impact: 0, feasible: 0, equity: 0, sustain: 0, evidence: 0, hope: 0, people: reviews.length };
+  for (const r of reviews) {
+    for (const k of CRIT_KEYS) rev[k] += clampScore(r[k]);
+  }
+  return finalScoreFromSums(ai, rev);
 }
