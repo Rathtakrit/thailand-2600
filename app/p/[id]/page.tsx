@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { addComment, askJudge, removeOwn, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
 import AutoRefresh from "@/components/AutoRefresh";
 import ModelView from "@/components/ModelView";
-import PitchForm, { PitchLink } from "@/components/PitchForm";
+import PitchDrawer from "@/components/PitchDrawer";
+import type { PitchLabels } from "@/components/PitchForm";
+import PitchLink from "@/components/PitchLink";
 import TopicIcon from "@/components/TopicIcon";
 import ScrollToHash from "@/components/ScrollToHash";
 import Radar from "@/components/Radar";
@@ -335,11 +337,30 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
       </section>
 
       {userId ? (
-        <details id="pitch" className="pitch" open={sols.length === 0}>
-          <summary>{t.pitchBtn}</summary>
-          <PitchForm problemId={problemId} t={t} />
-        </details>
+        <PitchDrawer
+          problemId={problemId}
+          summary={t.pitchBtn}
+          defaultOpen={sols.length === 0}
+          t={pickPitchLabels(t)}
+        />
       ) : null}
     </>
   );
+}
+
+const PITCH_LABEL_KEYS: (keyof PitchLabels)[] = [
+  "dsName", "dsBody", "dsSubmit", "dsSteps", "dsIdea", "dsShow", "dsSend", "dsOptional",
+  "dsTitlePh", "dsBodyPh", "dsWhat", "dsWho", "dsWhy", "dsJudge",
+  "picHint", "picChoose", "picChange", "picRemove", "picUploading",
+  "picErrType", "picErrBig", "picErrLimit", "picErrFail",
+  "drawBtn", "drawOn", "drawTile", "drawLoading", "drawHint",
+  "drawUndo", "drawClear", "drawDone", "drawCancel", "drawColour", "drawShade", "drawSize",
+  "modelHint", "modelChoose", "modelChange", "modelRemove",
+  "modelErrType", "modelErrBig", "modelRotate", "modelLoading",
+];
+
+function pickPitchLabels(t: Dict): PitchLabels {
+  const out = {} as PitchLabels;
+  for (const key of PITCH_LABEL_KEYS) out[key] = t[key];
+  return out;
 }

@@ -19,7 +19,7 @@ import {
   srgbToLinear,
   type Mat4,
 } from "@/lib/map3d-math";
-import { PROVINCES } from "@/lib/provinces";
+import { PROVINCES, type Province } from "@/lib/provinces";
 
 type Apply = (counts: Record<string, number>, picked: number | null) => void;
 
@@ -110,7 +110,7 @@ export default function Map3DCanvas({
 }: {
   counts: Record<string, number>;
   picked: number | null;
-  onPick: (index: number | null) => void;
+  onPick: (pick: { index: number; province: Province } | null) => void;
   onReady: () => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -346,7 +346,8 @@ export default function Map3DCanvas({
         const inv = invertMat4(mvp);
         if (inv) {
           const { origin, dir } = screenRay(inv, ndcX, ndcY);
-          callbacks.current.onPick(pickProvince(origin, dir, xs, zs, heights));
+          const idx = pickProvince(origin, dir, xs, zs, heights);
+          callbacks.current.onPick(idx === null ? null : { index: idx, province: PROVINCES[idx] });
         }
       }
       downAt = null;

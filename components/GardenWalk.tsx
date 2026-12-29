@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { aboutText } from "@/lib/about";
-import { CRITERIA, type Lang } from "@/lib/content";
 import GardenMural, { LANTERNS } from "./GardenMural";
+
+export type GardenCriterion = { k: string; name: string; desc: string; pillar: string };
+export type GardenLabels = {
+  label: string;
+  hint: string;
+  hintTouch: string;
+  more: string;
+  back: string;
+  close: string;
+};
 
 // Spots on GardenMural's path (x, y and letter size in its 1600 × 900 frame), from the near end to the town hall.
 const spots = [[819, 780, 30], [836, 668, 24], [838, 597, 19.2], [822, 551, 15.4], [792, 522, 12.3], [797, 503, 9.8]] as const;
@@ -12,8 +20,7 @@ const zoom = [1, 1.35, 1.75, 2.25, 2.85, 3.5, 4.2];
 const aim = [490 / 900, .56, .58, .61, .65, .7, .8];
 const motionQuery = "(prefers-reduced-motion: reduce)";
 
-export default function GardenWalk({ lang }: { lang: Lang }) {
-  const a = aboutText(lang);
+export default function GardenWalk({ labels, criteria }: { labels: GardenLabels; criteria: GardenCriterion[] }) {
   const section = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -21,7 +28,7 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
   const [open, setOpen] = useState<number | null>(null);
   const [shining, setShining] = useState(false);
   const [paused, setPaused] = useState(false);
-  const active = open === null ? null : CRITERIA[open];
+  const active = open === null ? null : criteria[open];
   const camera = {
     "--s": zoom[step],
     "--tx": .5 - zoom[step] / 2,
@@ -100,7 +107,7 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
   }
 
   return (
-    <section ref={section} className="garden-walk" aria-label={a.gardenLabel} tabIndex={-1}
+    <section ref={section} className="garden-walk" aria-label={labels.label} tabIndex={-1}
       onKeyDown={(event) => { if (event.key === "Escape" && open !== null) close(); }}>
       <div className="garden-scene" data-complete={step === spots.length} data-shining={shining} data-paused={paused || undefined}>
         <div className="garden-world" style={camera}>
@@ -123,7 +130,7 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
             ))}
           </div>
           {spots.map(([x, y, size], i) => {
-            const c = CRITERIA[i];
+            const c = criteria[i];
             const state = i < step ? "lit" : i === step ? "next" : "far";
             return (
               <button key={c.k} type="button" className="garden-word" data-word={i} data-state={state}
@@ -140,31 +147,31 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
                   walk(i);
                   toggle(i);
                 }}>
-                <span>{c[lang]}</span>
+                <span>{c.name}</span>
               </button>
             );
           })}
         </div>
         <p className="garden-hint">
-          <span className="garden-hint-pointer">{a.gardenHint}</span>
-          <span className="garden-hint-touch">{a.gardenHintTouch}</span>
+          <span className="garden-hint-pointer">{labels.hint}</span>
+          <span className="garden-hint-touch">{labels.hintTouch}</span>
         </p>
         <ul className="garden-list" role="list">
-          {CRITERIA.map((c, i) => (
+          {criteria.map((c, i) => (
             <li key={c.k} style={{ "--n": i } as CSSProperties}>
               <button type="button" className="garden-chip" data-word={i} aria-expanded={open === i}
                 aria-controls={open === i ? "garden-explanation" : undefined} onClick={() => toggle(i)}>
-                <span>{c[lang]}</span>
+                <span>{c.name}</span>
               </button>
             </li>
           ))}
         </ul>
         <div className="garden-invitation">
           <button type="button" className="garden-more" aria-disabled={shining || undefined} onClick={visitAbout}>
-            <span aria-hidden="true">✦</span> {a.gardenMore} <span aria-hidden="true">↓</span>
+            <span aria-hidden="true">✦</span> {labels.more} <span aria-hidden="true">↓</span>
           </button>
           <button type="button" className="garden-back" onClick={walkBack}>
-            <span aria-hidden="true">↩</span> {a.gardenBack}
+            <span aria-hidden="true">↩</span> {labels.back}
           </button>
           <svg className="garden-petals" aria-hidden="true" width="1" height="1" focusable="false">
             {Array.from({ length: 10 }, (_, i) => <use key={i} href={i % 2 ? "#garden-mali" : "#garden-lanthom"} width={16 + i % 4 * 3} height={16 + i % 4 * 3}
@@ -172,10 +179,10 @@ export default function GardenWalk({ lang }: { lang: Lang }) {
           </svg>
         </div>
         {active && <div ref={panel} tabIndex={-1} className="garden-card" id="garden-explanation" role="region" aria-labelledby="garden-criterion">
-          <h2 id="garden-criterion">{active[lang]}</h2>
-          <button type="button" className="garden-close" aria-label={a.gardenClose} onClick={close}>×</button>
-          <p><strong>{lang === "th" ? active.dth : active.den}</strong></p>
-          <p>{a.pillars[active.k]}</p>
+          <h2 id="garden-criterion">{active.name}</h2>
+          <button type="button" className="garden-close" aria-label={labels.close} onClick={close}>×</button>
+          <p><strong>{active.desc}</strong></p>
+          <p>{active.pillar}</p>
         </div>}
         {shining && <svg className="garden-sparkles" aria-hidden="true" width="1" height="1" focusable="false">
           {Array.from({ length: 16 }, (_, i) => <use key={i} href="#garden-star" width={8 + i % 4 * 4} height={8 + i % 4 * 4}

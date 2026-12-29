@@ -3,8 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useOptimistic, useRef } from "react";
-import { CATS, dict, label, REGIONS, RKEY, type Lang } from "@/lib/content";
+import { CATS, label, REGIONS, RKEY, type Lang } from "@/lib/domain";
 import { problemsHref, toggleRegion, type ProblemFilters } from "@/lib/problem-filters";
+
+export type ToolbarLabels = {
+  fCat: string;
+  sortLabel: string;
+  allCats: string;
+  sortNew: string;
+  sortSeen: string;
+  sortSol: string;
+  listAll: string;
+  listIn: string;
+  regions: string;
+  clearRegions: string;
+};
 
 const miniMap = [
   ".NN....",
@@ -29,13 +42,12 @@ const regionShapes = Object.entries(RKEY).map(([letter, key]) => {
   return { key, path };
 });
 
-export default function ProblemToolbar({ filters, lang, count }: { filters: ProblemFilters; lang: Lang; count: number }) {
+export default function ProblemToolbar({ filters, lang, count, labels: t }: { filters: ProblemFilters; lang: Lang; count: number; labels: ToolbarLabels }) {
   const router = useRouter();
   const [regions, setRegions] = useOptimistic(filters.regions);
   const menuBar = useRef<HTMLDivElement>(null);
   const { cat, sort } = filters;
   const singleRegion = filters.regions.length === 1 ? filters.regions[0] : null;
-  const t = dict(lang);
   const menus = [
     { param: "cat", name: t.fCat, selected: cat, options: [["", t.allCats], ...CATS.map(([k]) => [k, label(CATS, k, lang)])] },
     { param: "sort", name: t.sortLabel, selected: sort, options: [["new", t.sortNew], ["seen", t.sortSeen], ["sol", t.sortSol]] },

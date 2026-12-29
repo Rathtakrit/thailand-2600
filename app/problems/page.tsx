@@ -21,10 +21,15 @@ async function ProblemsList({ searchParams }: { searchParams: Promise<Record<str
   const filtered = filters.regions.length > 0 || !!filters.cat;
   const [lang, rows] = await Promise.all([getLang(), listProblems(filters)]);
   const t = dict(lang);
+  const toolbarLabels = {
+    fCat: t.fCat, sortLabel: t.sortLabel, allCats: t.allCats,
+    sortNew: t.sortNew, sortSeen: t.sortSeen, sortSol: t.sortSol,
+    listAll: t.listAll, listIn: t.listIn, regions: t.regions, clearRegions: t.clearRegions,
+  };
 
   return (
     <div className="wrap">
-      <ProblemToolbar filters={filters} lang={lang} count={rows[0]?.total ?? 0} />
+      <ProblemToolbar filters={filters} lang={lang} count={rows[0]?.total ?? 0} labels={toolbarLabels} />
       {rows.length ? (
         <div className="rows">
           {rows.map((p) => (
