@@ -2,32 +2,106 @@
 
 import { useEffect, useRef } from "react";
 import {
-  Color,
-  CylinderGeometry,
-  DirectionalLight,
-  HemisphereLight,
-  InstancedMesh,
-  MathUtils,
-  Mesh,
-  MeshLambertMaterial,
-  Object3D,
-  PerspectiveCamera,
-  Raycaster,
-  Scene,
-  Sphere,
-  Vector2,
-  Vector3,
-  WebGLRenderer,
-} from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { GRID, PROVINCES } from "@/lib/provinces";
+  buildPrismsGeometry,
+  fitDistance,
+  FOV_RAD,
+  invertMat4,
+  lookAtMat4,
+  MAX_POLAR,
+  MIN_POLAR,
+  multiplyMat4,
+  parseCssColor,
+  perspectiveMat4,
+  pickProvince,
+  provinceCoords,
+  screenRay,
+  sphericalToEye,
+  srgbToLinear,
+  type Mat4,
+} from "@/lib/map3d-math";
+import { PROVINCES } from "@/lib/provinces";
 
 type Apply = (counts: Record<string, number>, picked: number | null) => void;
 
 const PASSIVE_FRAME_MS = 66;
 const AUTO_ROTATE_MS = 5000;
+const AUTO_ROTATE_RAD_PER_SEC = (2 * Math.PI * 0.6) / 60;
+const DAMPING = 0.08;
 
-/** WebGL renderer for Map3D, split out so Three.js only ships in a browser-only dynamic chunk. */
+const VERT_SRC = `
+attribute vec3 aPos;
+attribute vec3 aNorm;
+attribute float aIdx;
+uniform mat4 uMvp;
+uniform vec4 uColorH[${PROVINCES.length}];
+uniform float uPicked;
+varying vec3 vNorm;
+varying vec3 vColor;
+varying float vPicked;
+void main() {
+  int i = int(aIdx + 0.5);
+  vec4 ch = uColorH[i];
+  vec3 p = vec3(aPos.x, aPos.y * ch.w, aPos.z);
+  gl_Position = uMvp * vec4(p, 1.0);
+  vNorm = aNorm;
+  vColor = ch.rgb;
+  vPicked = abs(aIdx - uPicked) < 0.25 ? 1.0 : 0.0;
+}
+`;
+
+const FRAG_SRC = `
+precision mediump float;
+varying vec3 vNorm;
+varying vec3 vColor;
+varying float vPicked;
+const float INV_PI = 0.318309886;
+const vec3 SUN_DIR = vec3(-0.38411064, 0.76822128, 0.51214752);
+const vec3 SKY = vec3(1.5, 1.5, 1.5);
+const vec3 GROUND = vec3(0.3917, 0.2903, 0.2202);
+vec3 linearToSrgb(vec3 c) {
+  vec3 lo = c * 12.92;
+  vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+  return mix(lo, hi, step(vec3(0.0031308), c));
+}
+void main() {
+  vec3 n = normalize(vNorm);
+  vec3 hemi = mix(GROUND, SKY, 0.5 * n.y + 0.5);
+  float ndl = max(dot(n, SUN_DIR), 0.0);
+  vec3 direct = vec3(1.6 * ndl);
+  vec3 col = vColor * (hemi + direct) * INV_PI + vColor * (0.45 * vPicked);
+  gl_FragColor = vec4(clamp(linearToSrgb(col), 0.0, 1.0), 1.0);
+}
+`;
+
+function compileProgram(gl: WebGLRenderingContext): WebGLProgram | null {
+  const compile = (type: number, src: string) => {
+    const sh = gl.createShader(type);
+    if (!sh) return null;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  };
+  const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+  const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+  if (!vs || !fs) return null;
+  const prog = gl.createProgram();
+  if (!prog) return null;
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    gl.deleteProgram(prog);
+    return null;
+  }
+  return prog;
+}
+
 export default function Map3DCanvas({
   counts,
   picked,
@@ -57,218 +131,234 @@ export default function Map3DCanvas({
     const host = hostRef.current;
     if (!host) return;
 
-    let renderer: WebGLRenderer;
-    try {
-      renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
-    } catch {
-      return; // No 3D on this device: the flat map underneath stays.
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    const canvas = renderer.domElement;
+    const canvas = document.createElement("canvas");
     canvas.style.pointerEvents = "auto";
+    canvas.style.touchAction = "pan-y";
+    const gl = canvas.getContext("webgl", { antialias: true, alpha: true, powerPreference: "low-power" });
+    if (!gl) return;
+
+    const prog = compileProgram(gl);
+    if (!prog) return;
     host.appendChild(canvas);
 
-    const scene = new Scene();
-    scene.add(new HemisphereLight(0xffffff, 0x8c7a6b, 1.5));
-    const sun = new DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-6, 12, 8);
-    scene.add(sun);
+    const { xs, zs } = provinceCoords();
+    const { verts, indices } = buildPrismsGeometry(xs, zs);
+    const vbo = gl.createBuffer();
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
-    const camera = new PerspectiveCamera(30, 1, 0.1, 200);
-    // Honeycomb: six-sided tiles, every second row shifted half a tile so they nest.
-    const R = 0.58, stepX = Math.sqrt(3) * R, stepZ = 1.5 * R;
-    const spanX = (GRID.cols - 0.5) * stepX, spanZ = (GRID.rows - 1) * stepZ;
-    const reach = Math.hypot(spanX, spanZ) / 2 + 0.8;
+    gl.useProgram(prog);
+    const stride = 7 * 4;
+    const locPos = gl.getAttribLocation(prog, "aPos");
+    const locNorm = gl.getAttribLocation(prog, "aNorm");
+    const locIdx = gl.getAttribLocation(prog, "aIdx");
+    gl.enableVertexAttribArray(locPos);
+    gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(locNorm);
+    gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(locIdx);
+    gl.vertexAttribPointer(locIdx, 1, gl.FLOAT, false, stride, 24);
 
-    const css = getComputedStyle(host);
-    const colourOf = (region: string) => new Color(css.getPropertyValue(`--rg-${region}`).trim() || "#cccccc");
+    const uMvp = gl.getUniformLocation(prog, "uMvp");
+    const uColorH = gl.getUniformLocation(prog, "uColorH");
+    const uPicked = gl.getUniformLocation(prog, "uPicked");
 
-    const geometry = new CylinderGeometry(R * 0.94, R * 0.94, 1, 6);
-    const baseMaterial = new MeshLambertMaterial();
-    const highlightMaterial = new MeshLambertMaterial();
-    const instanced = new InstancedMesh(geometry, baseMaterial, PROVINCES.length);
-    instanced.boundingSphere = new Sphere(new Vector3(0, 1, 0), reach + 2);
-    const highlight = new Mesh(geometry, highlightMaterial);
-    highlight.visible = false;
-    scene.add(instanced, highlight);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.clearColor(0, 0, 0, 0);
 
-    const xs = new Float32Array(PROVINCES.length);
-    const zs = new Float32Array(PROVINCES.length);
-    const heights = new Float32Array(PROVINCES.length);
-    const targets = new Float32Array(PROVINCES.length);
-    const dummy = new Object3D();
-    for (let i = 0; i < PROVINCES.length; i++) {
-      const prov = PROVINCES[i];
-      xs[i] = (prov.col + (prov.row % 2) * 0.5) * stepX - spanX / 2;
-      zs[i] = prov.row * stepZ - spanZ / 2;
-      heights[i] = 0.35;
-      targets[i] = 0.35;
-    }
-
+    const heights = new Float32Array(PROVINCES.length).fill(0.35);
+    const targets = new Float32Array(PROVINCES.length).fill(0.35);
+    const colorH = new Float32Array(PROVINCES.length * 4);
     let activePick: number | null = null;
-    let matrixDirty = true;
+
+    let phi = Math.PI * 0.23;
+    let theta = -0.3;
+    let dPhi = 0;
+    let dTheta = 0;
+    let radius = 10;
+    let aspect = 1;
+    let mvp: Mat4 = new Float32Array(16);
+
+    let autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let autoRotateUntil = autoRotate ? performance.now() + AUTO_ROTATE_MS : 0;
     let visible = false;
     let frame = 0;
-    let inTick = false;
-    let userInteracting = false;
+    let dragging = false;
+    let pointerId: number | null = null;
+    let lastX = 0;
+    let lastY = 0;
+    let downAt: [number, number] | null = null;
     let lastRender = 0;
+    let uniformDirty = true;
 
-    const writeMatrices = () => {
-      for (let i = 0; i < PROVINCES.length; i++) {
-        const h = heights[i];
-        if (i === activePick) {
-          dummy.position.set(xs[i], 0, zs[i]);
-          dummy.scale.set(0, 0, 0);
-          highlight.position.set(xs[i], h / 2, zs[i]);
-          highlight.scale.set(1, h, 1);
-        } else {
-          dummy.position.set(xs[i], h / 2, zs[i]);
-          dummy.scale.set(1, h, 1);
-        }
-        dummy.updateMatrix();
-        instanced.setMatrixAt(i, dummy.matrix);
+    const render = () => {
+      const eye = sphericalToEye(radius, phi, theta);
+      mvp = multiplyMat4(perspectiveMat4(FOV_RAD, aspect, 0.1, 200), lookAtMat4(eye));
+      if (uniformDirty) {
+        for (let i = 0; i < PROVINCES.length; i++) colorH[i * 4 + 3] = heights[i];
+        gl.uniform4fv(uColorH, colorH);
+        gl.uniform1f(uPicked, activePick ?? -1);
+        uniformDirty = false;
       }
-      instanced.instanceMatrix.needsUpdate = true;
-      matrixDirty = false;
+      gl.uniformMatrix4fv(uMvp, false, mvp);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
     };
 
-    const controls = new OrbitControls(camera, canvas);
-    controls.target.set(0, 0.6, 0);
-    controls.enablePan = false;
-    controls.enableZoom = false;
-    controls.enableDamping = true;
-    camera.position.setFromSphericalCoords(10, Math.PI * 0.23, -0.3).add(controls.target);
-    controls.minPolarAngle = Math.PI * 0.1;
-    controls.maxPolarAngle = Math.PI * 0.4;
-    controls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    controls.autoRotateSpeed = 0.6;
-    canvas.style.touchAction = "pan-y";
-
-    let autoRotateUntil = controls.autoRotate ? performance.now() + AUTO_ROTATE_MS : 0;
-
-    const prevPos = new Vector3();
     const tick = (now = performance.now()) => {
       frame = 0;
       if (!visible || document.hidden) return;
-      if (controls.autoRotate && now >= autoRotateUntil) {
-        controls.autoRotate = false;
-      }
+      if (autoRotate && now >= autoRotateUntil) autoRotate = false;
+
       let hasHeightDiff = false;
       for (let i = 0; i < PROVINCES.length; i++) {
-        if (targets[i] !== heights[i]) {
-          hasHeightDiff = true;
-          break;
-        }
+        if (targets[i] !== heights[i]) { hasHeightDiff = true; break; }
       }
-      const passiveOnly = controls.autoRotate && !userInteracting && !hasHeightDiff && !matrixDirty;
+      const passiveOnly = autoRotate && !dragging && !hasHeightDiff && !uniformDirty && Math.abs(dTheta) < 1e-5 && Math.abs(dPhi) < 1e-5;
       if (passiveOnly && lastRender && now - lastRender < PASSIVE_FRAME_MS) {
         frame = requestAnimationFrame(tick);
         return;
       }
-      const deltaSec = lastRender ? Math.min(0.1, (now - lastRender) / 1000) : 1 / 60;
+
+      const dt = lastRender ? Math.min(0.1, (now - lastRender) / 1000) : 1 / 60;
       lastRender = now;
 
       let animating = false;
-      inTick = true;
-      try {
-        prevPos.copy(camera.position);
-        controls.update(deltaSec);
-        animating = controls.autoRotate || prevPos.distanceToSquared(camera.position) > 1e-8;
-      } finally {
-        inTick = false;
+      if (autoRotate && !dragging) {
+        theta -= AUTO_ROTATE_RAD_PER_SEC * dt;
+        animating = true;
+      }
+      if (Math.abs(dTheta) > 1e-5 || Math.abs(dPhi) > 1e-5) {
+        const damp = 1 - Math.pow(1 - DAMPING, dt * 60);
+        theta += dTheta * damp;
+        phi = Math.max(MIN_POLAR, Math.min(MAX_POLAR, phi + dPhi * damp));
+        const decay = Math.pow(1 - DAMPING, dt * 60);
+        dTheta *= decay;
+        dPhi *= decay;
+        if (Math.abs(dTheta) < 1e-5) dTheta = 0;
+        if (Math.abs(dPhi) < 1e-5) dPhi = 0;
+        animating = true;
       }
       for (let i = 0; i < PROVINCES.length; i++) {
         const diff = targets[i] - heights[i];
         if (Math.abs(diff) > 0.002) {
-          heights[i] += diff * 0.18;
-          matrixDirty = true;
+          heights[i] += diff * Math.min(1, 0.18 * dt * 60);
+          uniformDirty = true;
           animating = true;
         } else if (diff !== 0) {
           heights[i] = targets[i];
-          matrixDirty = true;
+          uniformDirty = true;
         }
       }
-      if (matrixDirty) writeMatrices();
-      renderer.render(scene, camera);
-      if (animating) frame = requestAnimationFrame(tick);
+
+      render();
+      if (animating || dragging) frame = requestAnimationFrame(tick);
       else lastRender = 0;
     };
 
     const wake = () => {
-      if (!inTick && !frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
+      if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
     };
 
     const apply: Apply = (c, pick) => {
       activePick = pick;
-      highlight.visible = pick !== null;
+      const css = getComputedStyle(host);
+      const cache = new Map<string, [number, number, number]>();
+      const readLin = (region: string): [number, number, number] => {
+        let val = cache.get(region);
+        if (!val) {
+          const [r, g, b] = parseCssColor(css.getPropertyValue(`--rg-${region}`) || "#cccccc");
+          val = [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)];
+          cache.set(region, val);
+        }
+        return val;
+      };
+      const none = readLin("none");
       for (let i = 0; i < PROVINCES.length; i++) {
         const prov = PROVINCES[i];
         const n = c[prov.region] ?? 0;
         const isPicked = pick === i;
         targets[i] = 0.35 + Math.min(n, 4) * 0.18 + (isPicked ? 0.6 : 0);
-        const base = colourOf(prov.region);
-        if (n === 0 && !isPicked) base.lerp(colourOf("none"), 0.5);
-        instanced.setColorAt(i, base);
-        if (isPicked) {
-          highlightMaterial.color.copy(base);
-          highlightMaterial.emissive.copy(base).multiplyScalar(0.45);
+        const base = readLin(prov.region);
+        const off = i * 4;
+        if (n === 0 && !isPicked) {
+          colorH[off] = (base[0] + none[0]) * 0.5;
+          colorH[off + 1] = (base[1] + none[1]) * 0.5;
+          colorH[off + 2] = (base[2] + none[2]) * 0.5;
+        } else {
+          colorH[off] = base[0];
+          colorH[off + 1] = base[1];
+          colorH[off + 2] = base[2];
         }
       }
-      if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
-      matrixDirty = true;
+      uniformDirty = true;
       wake();
     };
 
     const fit = () => {
       const w = host.clientWidth, h = host.clientHeight;
       if (!w || !h) return;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      const vertical = MathUtils.degToRad(camera.fov) / 2;
-      const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-      const distance = (reach * 0.8) / Math.sin(Math.min(vertical, horizontal));
-      const dir = camera.position.clone().sub(controls.target);
-      camera.position.copy(controls.target).add(dir.setLength(distance));
-      camera.updateProjectionMatrix();
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      aspect = w / h;
+      radius = fitDistance(aspect);
+      render();
       wake();
     };
-    fit();
-    const resize = new ResizeObserver(fit);
-    resize.observe(host);
 
-    const ray = new Raycaster();
-    const pointer = new Vector2();
-    let downAt: [number, number] | null = null;
     const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      dragging = true;
+      pointerId = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
       downAt = [e.clientX, e.clientY];
-      controls.autoRotate = false;
+      autoRotate = false;
       autoRotateUntil = 0;
+      canvas.setPointerCapture(e.pointerId);
+      wake();
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== pointerId) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const scale = (2 * Math.PI) / Math.max(host.clientHeight, 200);
+      dTheta -= dx * scale;
+      dPhi -= dy * scale;
       wake();
     };
     const onUp = (e: PointerEvent) => {
-      if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
-      const r = canvas.getBoundingClientRect();
-      pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(pointer, camera);
-      const targetsToHit = highlight.visible ? [instanced, highlight] : [instanced];
-      const hit = ray.intersectObjects(targetsToHit)[0];
-      if (!hit) callbacks.current.onPick(null);
-      else if (hit.object === highlight) callbacks.current.onPick(activePick);
-      else callbacks.current.onPick(hit.instanceId ?? null);
+      if (e.pointerId !== pointerId) return;
+      dragging = false;
+      pointerId = null;
+      if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) <= 6) {
+        const r = canvas.getBoundingClientRect();
+        const ndcX = ((e.clientX - r.left) / r.width) * 2 - 1;
+        const ndcY = -((e.clientY - r.top) / r.height) * 2 + 1;
+        const inv = invertMat4(mvp);
+        if (inv) {
+          const { origin, dir } = screenRay(inv, ndcX, ndcY);
+          callbacks.current.onPick(pickProvince(origin, dir, xs, zs, heights));
+        }
+      }
+      downAt = null;
     };
-    const onStart = () => {
-      userInteracting = true;
-      wake();
-    };
-    const onEnd = () => {
-      userInteracting = false;
-      wake();
-    };
+
     canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
-    controls.addEventListener("change", wake);
-    controls.addEventListener("start", onStart);
-    controls.addEventListener("end", onEnd);
+    canvas.addEventListener("pointercancel", onUp);
+
+    const resize = new ResizeObserver(fit);
+    resize.observe(host);
 
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -286,9 +376,7 @@ export default function Map3DCanvas({
         cancelAnimationFrame(frame);
         frame = 0;
         lastRender = 0;
-      } else if (!document.hidden) {
-        wake();
-      }
+      } else if (!document.hidden) wake();
     };
     document.addEventListener("visibilitychange", onVisibility);
 
@@ -298,26 +386,23 @@ export default function Map3DCanvas({
 
     live.current = apply;
     recolour();
-    writeMatrices();
-    renderer.render(scene, camera);
+    fit();
     callbacks.current.onReady();
 
     return () => {
       if (frame) cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", onVisibility);
       scheme.removeEventListener("change", recolour);
-      controls.removeEventListener("change", wake);
-      controls.removeEventListener("start", onStart);
-      controls.removeEventListener("end", onEnd);
       watch.disconnect();
       resize.disconnect();
       canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
-      controls.dispose();
-      geometry.dispose();
-      baseMaterial.dispose();
-      highlightMaterial.dispose();
-      renderer.dispose();
+      canvas.removeEventListener("pointercancel", onUp);
+      gl.deleteBuffer(vbo);
+      gl.deleteBuffer(ibo);
+      gl.deleteProgram(prog);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
       canvas.remove();
       live.current = null;
     };
