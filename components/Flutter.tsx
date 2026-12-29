@@ -24,14 +24,14 @@ export default function Flutter() {
 
     let w = 0, h = 0, frame = 0, last = 0, lastActivity = 0;
     const hasFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    let settled = !hasFinePointer;
+    let settled = true;
     const dirty = { minX: 0, minY: 0, maxX: 0, maxY: 0, has: false, full: true };
     const target = { x: window.innerWidth * 0.7, y: window.innerHeight * 0.35 };
     const sparks: Spark[] = [];
     const flies: Fly[] = [
-      { x: target.x, y: target.y, ox: -46, oy: -34, phase: 0, colour: "#ff8fb8", size: 13 },
-      { x: target.x, y: target.y, ox: 52, oy: -18, phase: 2, colour: "#8fd9c2", size: 10 },
-      { x: target.x, y: target.y, ox: 8, oy: 48, phase: 4, colour: "#ffd166", size: 8 },
+      { x: target.x - 46, y: target.y - 34, ox: -46, oy: -34, phase: 0, colour: "#ff8fb8", size: 13 },
+      { x: target.x + 52, y: target.y - 18, ox: 52, oy: -18, phase: 2, colour: "#8fd9c2", size: 10 },
+      { x: target.x + 8, y: target.y + 48, ox: 8, oy: 48, phase: 4, colour: "#ffd166", size: 8 },
     ];
 
     const wake = () => {
@@ -219,7 +219,6 @@ export default function Flutter() {
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerdown", move, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
-    if (hasFinePointer && !document.hidden) wake();
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);

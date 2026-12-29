@@ -268,6 +268,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @keyframes rm-boat { from { transform: translateX(250px); } to { transform: translateX(-50px); } }
 @keyframes rm-shine { 0%, 70% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(340px) skewX(-18deg); } }
 @keyframes rm-wag { 50% { transform: rotate(-18deg); } }
+.rm-tick, .rm-sun, .rm-cloud, .rm-spin, .rm-train, .rm-taxi, .rm-kite, .rm-boat, .rm-shine, .rm-blades, .rm-tail { will-change: transform; }
+.rm-glow, .rm-lit, .rm-live { will-change: opacity; }
+.rm-ripple { will-change: transform, opacity; }
 .room.paused * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .room * { animation: none !important; } }
 /* The 3D province map. Block colours per region: day from the warm chart, night from the night-sky chart. */

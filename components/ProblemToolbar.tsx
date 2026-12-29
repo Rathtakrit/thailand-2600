@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useOptimistic, useRef } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
 import { CATS, label, REGIONS, RKEY, type Lang } from "@/lib/domain";
 import { problemsHref, toggleRegion, type ProblemFilters } from "@/lib/problem-filters";
 
@@ -45,6 +45,7 @@ const regionShapes = Object.entries(RKEY).map(([letter, key]) => {
 export default function ProblemToolbar({ filters, lang, count, labels: t }: { filters: ProblemFilters; lang: Lang; count: number; labels: ToolbarLabels }) {
   const router = useRouter();
   const [regions, setRegions] = useOptimistic(filters.regions);
+  const [menuOpen, setMenuOpen] = useState(false);
   const menuBar = useRef<HTMLDivElement>(null);
   const { cat, sort } = filters;
   const singleRegion = filters.regions.length === 1 ? filters.regions[0] : null;
@@ -54,6 +55,7 @@ export default function ProblemToolbar({ filters, lang, count, labels: t }: { fi
   ] as const;
 
   useEffect(() => {
+    if (!menuOpen) return;
     const closeMenus = (event: Event) => {
       const open = menuBar.current?.querySelector("details[open]");
       if (open && !open.contains(event.target as Node)) open.removeAttribute("open");
@@ -64,7 +66,9 @@ export default function ProblemToolbar({ filters, lang, count, labels: t }: { fi
       document.removeEventListener("pointerdown", closeMenus);
       document.removeEventListener("focusin", closeMenus);
     };
-  }, []);
+  }, [menuOpen]);
+
+  const syncOpen = () => setMenuOpen(Boolean(menuBar.current?.querySelector("details[open]")));
 
   function toggle(key: string) {
     const next = toggleRegion(regions, key);
@@ -96,7 +100,7 @@ export default function ProblemToolbar({ filters, lang, count, labels: t }: { fi
         {menus.map(({ param, name, selected, options }) => {
           const current = options.find(([key]) => key === selected)?.[1];
           return (
-            <details key={`${param}/${selected}`} name="problem-filters">
+            <details key={`${param}/${selected}`} name="problem-filters" onToggle={syncOpen}>
               <summary className="btn">
                 <span className="sr-only">{name}: </span><span className="menu-value">{current}</span> <span aria-hidden="true">▾</span>
               </summary>
@@ -110,7 +114,7 @@ export default function ProblemToolbar({ filters, lang, count, labels: t }: { fi
             </details>
           );
         })}
-        <details name="problem-filters" className="region-menu">
+        <details name="problem-filters" className="region-menu" onToggle={syncOpen}>
           <summary className="btn">
             {t.regions}
             {regions.length > 0 && <span className="num">{regions.length}</span>}
