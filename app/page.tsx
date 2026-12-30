@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import Room from "@/components/Room";
 import TvJump from "@/components/TvJump";
 import Skyline from "@/components/Skyline";
@@ -12,10 +11,8 @@ import { getLang } from "@/lib/session";
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
 
 export default async function Home() {
-  const lang = await getLang();
+  const [lang, stats, pitches] = await Promise.all([getLang(), homeStats(), topPitches()]);
   const beYear = currentBeYear();
-  const stats = homeStats();
-  const pitches = topPitches();
   const t = dict(lang);
 
   return (
@@ -37,47 +34,39 @@ export default async function Home() {
               <Link className="btn primary" href="/problems">{t.browse}</Link>
               <Link className="btn ghost" href="/new" prefetch={false}><span aria-hidden="true">+ </span>{t.propose}</Link>
             </div>
-            <Suspense fallback={null}>
-              {stats.then(({ problems, solutions }) => (
-                <dl className="stats">
-                  <div><dd>{Math.max(0, 2600 - beYear)}</dd><dt>{t.stYears}</dt></div>
-                  <div><dd>{problems}</dd><dt>{t.stProblems}</dt></div>
-                  <div><dd>{solutions}</dd><dt>{t.stPitches}</dt></div>
-                </dl>
-              ))}
-            </Suspense>
+            <dl className="stats">
+              <div><dd>{Math.max(0, 2600 - beYear)}</dd><dt>{t.stYears}</dt></div>
+              <div><dd>{stats.problems}</dd><dt>{t.stProblems}</dt></div>
+              <div><dd>{stats.solutions}</dd><dt>{t.stPitches}</dt></div>
+            </dl>
           </div>
-          <Suspense fallback={null}>
-            {stats.then(({ byRegion }) => <ThaiMap counts={byRegion} lang={lang} />)}
-          </Suspense>
+          <ThaiMap counts={stats.byRegion} lang={lang} />
         </div>
         <Skyline />
       </div>
 
-      <Suspense fallback={null}>
-        {pitches.then((items) => items.length > 0 && (
-          <section className="wrap top-pitches" aria-labelledby="top-pitches-heading">
-            <div className="top-pitches-head">
-              <h2 id="top-pitches-heading">{t.topPitchesTitle}</h2>
-              <Link href="/problems" prefetch={false}>{t.topPitchesAll}</Link>
-            </div>
-            <div className="pitch-strip">
-              {items.map((s, i) => (
-                <Link key={s.id} className="top-pitch" href={`/p/${s.problemId}#s-${s.id}`} prefetch={false}>
-                  <div className="top-pitch-meta">
-                    <b className="small">#{i + 1}</b>
-                    <span className="score-ring num" style={{ backgroundImage: `conic-gradient(var(--primary) ${s.total / 60 * 100}%, var(--line) 0)` }}>
-                      <span>{s.total.toFixed(1)}<span className="sr-only"> {t.outOf}</span></span>
-                    </span>
-                  </div>
-                  <h3>{s.title}</h3>
-                  <p className="small muted"><TopicIcon cat={s.cat} size={22} /> <span>{t.forProblem}: {s.problemTitle}</span></p>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ))}
-      </Suspense>
+      {pitches.length > 0 && (
+        <section className="wrap top-pitches" aria-labelledby="top-pitches-heading">
+          <div className="top-pitches-head">
+            <h2 id="top-pitches-heading">{t.topPitchesTitle}</h2>
+            <Link href="/problems" prefetch={false}>{t.topPitchesAll}</Link>
+          </div>
+          <div className="pitch-strip">
+            {pitches.map((s, i) => (
+              <Link key={s.id} className="top-pitch" href={`/p/${s.problemId}#s-${s.id}`} prefetch={false}>
+                <div className="top-pitch-meta">
+                  <b className="small">#{i + 1}</b>
+                  <span className="score-ring num" style={{ backgroundImage: `conic-gradient(var(--primary) ${s.total / 60 * 100}%, var(--line) 0)` }}>
+                    <span>{s.total.toFixed(1)}<span className="sr-only"> {t.outOf}</span></span>
+                  </span>
+                </div>
+                <h3>{s.title}</h3>
+                <p className="small muted"><TopicIcon cat={s.cat} size={22} /> <span>{t.forProblem}: {s.problemTitle}</span></p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="wrap how" id="how" aria-labelledby="how-heading">
         <h2 id="how-heading">{t.howTitle}</h2>

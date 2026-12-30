@@ -3,7 +3,6 @@ import type { Provider } from "next-auth/providers";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import Line from "next-auth/providers/line";
-import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 
 export const hasLine = !!(process.env.AUTH_LINE_ID && process.env.AUTH_LINE_SECRET);
@@ -38,17 +37,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account && user) {
         const db = await getDb();
         const providerAccountId = account.providerAccountId ?? String(user.id);
-        const where = and(eq(schema.users.provider, account.provider), eq(schema.users.providerAccountId, providerAccountId));
         const name = (user.name ?? "").trim().slice(0, 60) || "Member";
-        const [found] = await db.select().from(schema.users).where(where);
-        if (found) {
-          await db.update(schema.users).set({ name, image: user.image ?? null }).where(where);
-          token.uid = found.id;
-        } else {
-          const id = crypto.randomUUID();
-          await db.insert(schema.users).values({ id, provider: account.provider, providerAccountId, name, image: user.image ?? null });
-          token.uid = id;
-        }
+        const [saved] = await db
+          .insert(schema.users)
+          .values({ id: crypto.randomUUID(), provider: account.provider, providerAccountId, name, image: user.image ?? null })
+          .onConflictDoUpdate({
+            target: [schema.users.provider, schema.users.providerAccountId],
+            set: { name, image: user.image ?? null },
+          })
+          .returning({ id: schema.users.id });
+        token.uid = saved.id;
       }
       return token;
     },

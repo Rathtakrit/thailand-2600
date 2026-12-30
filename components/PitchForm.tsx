@@ -1,32 +1,22 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { createSolution } from "@/app/actions";
 import type { Dict } from "@/lib/content";
 import type { DrawLabels } from "./DrawPad";
 import ModelView from "./ModelView";
 import SubmitButton from "./SubmitButton";
+import { stripJpegMetadata } from "@/lib/sanitize-file";
 
 const DrawPad = lazy(() => import("./DrawPad"));
 
-type Labels = Pick<Dict,
+export type PitchLabels = Pick<Dict,
   | "dsName" | "dsBody" | "dsSubmit" | "dsSteps" | "dsIdea" | "dsShow" | "dsSend" | "dsOptional"
   | "dsTitlePh" | "dsBodyPh" | "dsWhat" | "dsWho" | "dsWhy" | "dsJudge"
   | "picHint" | "picChoose" | "picChange" | "picRemove" | "picUploading" | "picErrType" | "picErrBig" | "picErrLimit" | "picErrFail"
   | "drawBtn" | "drawOn" | "drawTile" | "drawLoading" | "modelHint" | "modelChoose" | "modelChange" | "modelRemove"
   | "modelErrType" | "modelErrBig" | "modelRotate" | "modelLoading"
 > & DrawLabels;
-
-export function PitchLink({ children }: { children: ReactNode }) {
-  return <a className="btn primary" href="#pitch" onClick={(event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    const pitch = document.querySelector<HTMLDetailsElement>("#pitch");
-    if (pitch) {
-      pitch.open = true;
-      pitch.querySelector("summary")?.focus({ preventScroll: true });
-    }
-  }}>{children}</a>;
-}
 
 function Tile({ kind, label, hint, disabled, onClick, expanded }: {
   kind: "draw" | "picture" | "model";
@@ -75,19 +65,12 @@ async function shrink(file: File): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
 }
 
-export default function PitchForm({ problemId, t }: { problemId: string; t: Labels }) {
+export default function PitchForm({ problemId, t }: { problemId: string; t: PitchLabels }) {
   const [pic, setPic] = useState<{ id: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const plan = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    if (window.location.hash === "#pitch") {
-      const pitch = document.querySelector<HTMLDetailsElement>("#pitch");
-      if (pitch) pitch.open = true;
-    }
-  }, []);
 
   function addHeading(heading: string) {
     const field = plan.current;
@@ -147,7 +130,9 @@ export default function PitchForm({ problemId, t }: { problemId: string; t: Labe
     setBusy(true);
     try {
       const body = new FormData();
-      body.append("file", blob, "picture.jpg");
+      const clean = stripJpegMetadata(new Uint8Array(await blob.arrayBuffer()));
+      if (!clean) return setError(t.picErrType);
+      body.append("file", new Blob([clean as BlobPart], { type: "image/jpeg" }), "picture.jpg");
       const res = await fetch("/api/files", { method: "POST", body });
       if (res.status === 201) {
         const saved = (await res.json()) as { id: string; url: string };

@@ -1,49 +1,94 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
-import type { Lang } from "./content";
+import type { CritKey, Lang } from "./content";
 import { getDb, schema } from "./db";
 import type { ProblemFilters } from "./problem-filters";
-import { finalScore, type Scores } from "./scoring";
+import { AI_WEIGHT, finalScore, type ReviewSums, type Scores, type Verdict } from "./scoring";
 
 const { problems, solutions, comments, likes, votes, users, reviews, translations, reports } = schema;
 
 // Cached in R2 behind Cloudflare's regional cache; Server Actions call updateTag + refresh() to invalidate right away.
 const CACHE_REVALIDATE = 3600;
 const PROBLEM_LIST_LIMIT = 200;
+const SAFE_ID = /^[a-z0-9_-]{1,64}$/i;
 const seenCount = sql<number>`(select count(*)::int from votes v where v.problem_id = "problems"."id")`;
 const problemExcerpt = sql<string>`case when length(${problems.body}) > 220 then left(${problems.body}, 220) || '…' else ${problems.body} end`;
+
+const clampedJsonScore = (col: ReturnType<typeof sql>, key: CritKey) =>
+  sql`least(10, greatest(0, coalesce((nullif(${col}->${sql.raw(`'${key}'`)}, 'null'::jsonb))::int, 5)))`;
+
+const clampedJsonTotal = (col: ReturnType<typeof sql>) =>
+  sql`(${clampedJsonScore(col, "impact")} + ${clampedJsonScore(col, "feasible")} + ${clampedJsonScore(col, "equity")} + ${clampedJsonScore(col, "sustain")} + ${clampedJsonScore(col, "evidence")} + ${clampedJsonScore(col, "hope")})`;
 
 export const currentBeYear = () => new Date().getFullYear() + 543;
 
 const listProblemsSql = unstable_cache(
   async (regions: string[], cat: string, sort: string) => {
     const db = await getDb();
+    const filtered = regions.length > 0 || !!cat;
+    const where = and(regions.length ? inArray(problems.region, regions) : undefined, cat ? eq(problems.cat, cat) : undefined);
+
+    if (!filtered) {
+      const voteTotals = db
+        .select({ problemId: votes.problemId, total: count().as("vote_count") })
+        .from(votes)
+        .groupBy(votes.problemId)
+        .as("vote_totals");
+      const solutionTotals = db
+        .select({ problemId: solutions.problemId, total: count().as("solution_count") })
+        .from(solutions)
+        .groupBy(solutions.problemId)
+        .as("solution_totals");
+      const seen = sql<number>`coalesce(${voteTotals.total}, 0)::int`;
+      const sols = sql<number>`coalesce(${solutionTotals.total}, 0)::int`;
+      const order = sort === "seen" ? desc(seen) : sort === "sol" ? desc(sols) : desc(problems.createdAt);
+      return db
+        .select({
+          id: problems.id, title: problems.title, body: problemExcerpt, cat: problems.cat,
+          region: problems.region, example: problems.example, createdAt: problems.createdAt,
+          seen, sols, total: sql<number>`count(*) over ()::int`,
+        })
+        .from(problems)
+        .leftJoin(voteTotals, eq(problems.id, voteTotals.problemId))
+        .leftJoin(solutionTotals, eq(problems.id, solutionTotals.problemId))
+        .orderBy(order, desc(problems.createdAt))
+        .limit(PROBLEM_LIST_LIMIT);
+    }
+
+    const matched = db.$with("matched").as(
+      db.select({
+        id: problems.id, title: problems.title, body: problemExcerpt.as("body"), cat: problems.cat,
+        region: problems.region, example: problems.example, createdAt: problems.createdAt,
+      }).from(problems).where(where),
+    );
+    const matchedIds = db.select({ id: matched.id }).from(matched);
     const voteTotals = db
       .select({ problemId: votes.problemId, total: count().as("vote_count") })
       .from(votes)
+      .where(inArray(votes.problemId, matchedIds))
       .groupBy(votes.problemId)
       .as("vote_totals");
     const solutionTotals = db
       .select({ problemId: solutions.problemId, total: count().as("solution_count") })
       .from(solutions)
+      .where(inArray(solutions.problemId, matchedIds))
       .groupBy(solutions.problemId)
       .as("solution_totals");
     const seen = sql<number>`coalesce(${voteTotals.total}, 0)::int`;
     const sols = sql<number>`coalesce(${solutionTotals.total}, 0)::int`;
-    const where = and(regions.length ? inArray(problems.region, regions) : undefined, cat ? eq(problems.cat, cat) : undefined);
-    const order = sort === "seen" ? desc(seen) : sort === "sol" ? desc(sols) : desc(problems.createdAt);
+    const order = sort === "seen" ? desc(seen) : sort === "sol" ? desc(sols) : desc(matched.createdAt);
     return db
+      .with(matched)
       .select({
-        id: problems.id, title: problems.title, body: problemExcerpt, cat: problems.cat,
-        region: problems.region, example: problems.example, createdAt: problems.createdAt,
+        id: matched.id, title: matched.title, body: matched.body, cat: matched.cat,
+        region: matched.region, example: matched.example, createdAt: matched.createdAt,
         seen, sols, total: sql<number>`count(*) over ()::int`,
       })
-      .from(problems)
-      .leftJoin(voteTotals, eq(problems.id, voteTotals.problemId))
-      .leftJoin(solutionTotals, eq(problems.id, solutionTotals.problemId))
-      .where(where)
-      .orderBy(order, desc(problems.createdAt))
+      .from(matched)
+      .leftJoin(voteTotals, eq(matched.id, voteTotals.problemId))
+      .leftJoin(solutionTotals, eq(matched.id, solutionTotals.problemId))
+      .orderBy(order, desc(matched.createdAt))
       .limit(PROBLEM_LIST_LIMIT);
   },
   ["list-problems"],
@@ -51,6 +96,12 @@ const listProblemsSql = unstable_cache(
 );
 
 export async function listProblems({ regions, cat, sort }: ProblemFilters) {
+  if (regions.length || cat || sort !== "new") {
+    const { problems: problemTotal } = await homeStats();
+    if (problemTotal > PROBLEM_LIST_LIMIT) {
+      return listProblemsSql(regions, cat, sort);
+    }
+  }
   const all = await listProblemsSql([], "", "new");
   if ((all[0]?.total ?? 0) > PROBLEM_LIST_LIMIT) {
     return regions.length || cat || sort !== "new" ? listProblemsSql(regions, cat, sort) : all;
@@ -58,10 +109,10 @@ export async function listProblems({ regions, cat, sort }: ProblemFilters) {
   let rows = regions.length || cat
     ? all.filter((p) => (!regions.length || regions.includes(p.region)) && (!cat || p.cat === cat))
     : all;
-  if (sort === "seen") {
-    rows = [...rows].sort((a, b) => b.seen - a.seen || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  } else if (sort === "sol") {
-    rows = [...rows].sort((a, b) => b.sols - a.sols || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  if (sort === "seen" || sort === "sol") {
+    const ts = new Map(rows.map((p) => [p.id, p.createdAt instanceof Date ? p.createdAt.getTime() : Date.parse(String(p.createdAt))]));
+    const key = sort === "seen" ? "seen" : "sols";
+    rows = [...rows].sort((a, b) => b[key] - a[key] || (ts.get(b.id) ?? 0) - (ts.get(a.id) ?? 0));
   }
   const total = rows.length;
   return rows.map((p) => (p.total === total ? p : { ...p, total }));
@@ -91,26 +142,65 @@ export const homeStats = unstable_cache(
 const topPitchesCached = unstable_cache(
   async (limit: number) => {
     const db = await getDb();
-    const reviewScores = db
-      .select({ solutionId: reviews.solutionId, scores: sql<Scores[]>`jsonb_agg(${reviews.scores})`.as("scores") })
-      .from(reviews)
-      .groupBy(reviews.solutionId)
-      .as("review_scores");
-    const aiScores = sql<Scores | null>`nullif(${solutions.ai}->'scores', 'null'::jsonb)`;
-    const rows = await db.select({
-      id: solutions.id, title: solutions.title, problemId: problems.id, problemTitle: problems.title, cat: problems.cat,
-      aiScores, scores: reviewScores.scores,
-    })
-      .from(solutions)
-      .innerJoin(problems, eq(problems.id, solutions.problemId))
-      .leftJoin(reviewScores, eq(reviewScores.solutionId, solutions.id))
-      .where(or(isNotNull(aiScores), isNotNull(reviewScores.solutionId)))
-      .orderBy(desc(solutions.createdAt), asc(solutions.id))
-      .limit(300);
-    return rows.flatMap(({ aiScores, scores, ...pitch }) => {
-      const final = finalScore(aiScores, scores ?? []);
-      return final ? [{ ...pitch, total: final.total }] : [];
-    }).sort((a, b) => b.total - a.total).slice(0, limit);
+    const aiCol = sql`rc.ai_scores`;
+    const revCol = sql`r.scores`;
+    const res = await db.execute<{
+      id: string;
+      title: string;
+      problemId: string;
+      problemTitle: string;
+      cat: string;
+      total: number;
+    }>(sql`
+      with recent as (
+        select s.id, s.title, s.problem_id, s.created_at,
+          nullif(s.ai->'scores', 'null'::jsonb) as ai_scores
+        from ${solutions} s
+        where nullif(s.ai->'scores', 'null'::jsonb) is not null
+           or exists (select 1 from ${reviews} r where r.solution_id = s.id)
+        order by s.created_at desc, s.id asc
+        limit 300
+      ),
+      rev as (
+        select
+          r.solution_id,
+          count(*)::int as people,
+          sum(${clampedJsonTotal(revCol)})::int as rev_sum
+        from ${reviews} r
+        where r.solution_id in (select id from recent)
+        group by r.solution_id
+      ),
+      top as (
+        select
+          rc.id,
+          rc.title,
+          rc.problem_id,
+          rc.created_at,
+          (
+            (
+              case when rc.ai_scores is not null then ${AI_WEIGHT} * ${clampedJsonTotal(aiCol)} else 0 end
+              + coalesce(rv.rev_sum, 0)
+            )::double precision
+            / ((case when rc.ai_scores is not null then ${AI_WEIGHT} else 0 end) + coalesce(rv.people, 0))
+          ) as total
+        from recent rc
+        left join rev rv on rv.solution_id = rc.id
+        where rc.ai_scores is not null or coalesce(rv.people, 0) > 0
+        order by total desc, rc.created_at desc, rc.id asc
+        limit ${limit}
+      )
+      select
+        t.id,
+        t.title,
+        p.id as "problemId",
+        p.title as "problemTitle",
+        p.cat,
+        t.total
+      from top t
+      inner join ${problems} p on p.id = t.problem_id
+      order by t.total desc, t.created_at desc, t.id asc
+    `);
+    return res.rows.map((r) => ({ ...r, total: Number(r.total) }));
   },
   ["top-pitches"],
   { tags: ["top-pitches"], revalidate: CACHE_REVALIDATE },
@@ -121,6 +211,7 @@ export function topPitches(limit = 3) {
 }
 
 export async function getPublicProblemHeader(id: string, lang: Lang) {
+  if (!SAFE_ID.test(id)) return null;
   const res = await unstable_cache(
     async () => {
       const db = await getDb();
@@ -147,7 +238,7 @@ export async function getPublicProblemHeader(id: string, lang: Lang) {
 
 /** Per-user vote, like, report, and review state for one problem in a single SQL roundtrip. */
 export const getUserProblemState = cache(async (problemId: string, userId: string | null) => {
-  if (!userId) {
+  if (!userId || !SAFE_ID.test(problemId)) {
     return {
       seenByMe: false,
       liked: new Set<string>(),
@@ -162,11 +253,14 @@ export const getUserProblemState = cache(async (problemId: string, userId: strin
     reported: string[];
     reviews: { solutionId: string; scores: Scores }[];
   }>(sql`
+    with sol_ids as (
+      select ${solutions.id} as id from ${solutions} where ${solutions.problemId} = ${problemId}
+    )
     select
       exists(select 1 from ${votes} where ${votes.problemId} = ${problemId} and ${votes.userId} = ${userId}) as voted,
-      coalesce((select jsonb_agg(${likes.solutionId}) from ${likes} inner join ${solutions} on ${solutions.id} = ${likes.solutionId} where ${solutions.problemId} = ${problemId} and ${likes.userId} = ${userId}), '[]'::jsonb) as liked,
-      coalesce((select jsonb_agg(${reports.solutionId}) from ${reports} inner join ${solutions} on ${solutions.id} = ${reports.solutionId} where ${solutions.problemId} = ${problemId} and ${reports.reporterId} = ${userId}), '[]'::jsonb) as reported,
-      coalesce((select jsonb_agg(jsonb_build_object('solutionId', ${reviews.solutionId}, 'scores', ${reviews.scores})) from ${reviews} inner join ${solutions} on ${solutions.id} = ${reviews.solutionId} where ${solutions.problemId} = ${problemId} and ${reviews.userId} = ${userId}), '[]'::jsonb) as reviews
+      coalesce((select jsonb_agg(${likes.solutionId}) from ${likes} where ${likes.userId} = ${userId} and ${likes.solutionId} in (select id from sol_ids)), '[]'::jsonb) as liked,
+      coalesce((select jsonb_agg(${reports.solutionId}) from ${reports} where ${reports.reporterId} = ${userId} and ${reports.solutionId} in (select id from sol_ids)), '[]'::jsonb) as reported,
+      coalesce((select jsonb_agg(jsonb_build_object('solutionId', ${reviews.solutionId}, 'scores', ${reviews.scores})) from ${reviews} where ${reviews.userId} = ${userId} and ${reviews.solutionId} in (select id from sol_ids)), '[]'::jsonb) as reviews
   `);
   const row = res.rows[0];
   return {
@@ -177,52 +271,119 @@ export const getUserProblemState = cache(async (problemId: string, userId: strin
   };
 });
 
+type CachedSolutionRow = {
+  id: string;
+  title: string;
+  body: string;
+  authorId: string | null;
+  createdAt: string;
+  authorName: string | null;
+  likes: number;
+  aiStatus: string;
+  ai: Verdict | null;
+  aiAt: string | null;
+  imageId: string | null;
+  modelId: string | null;
+  translation: Record<string, string> | null;
+  reviewSums: ReviewSums | null;
+};
+
+type CachedCommentRow = {
+  id: string;
+  solutionId: string;
+  body: string;
+  authorId: string | null;
+  createdAt: string;
+  authorName: string | null;
+  translation: Record<string, string> | null;
+};
+
 function getPublicProblemSolutions(id: string, lang: Lang) {
+  if (!SAFE_ID.test(id)) {
+    return Promise.resolve({
+      sols: [] as Omit<CachedSolutionRow, "translation" | "reviewSums">[],
+      comments: [] as Omit<CachedCommentRow, "translation">[],
+      reviewSums: {} as Record<string, ReviewSums>,
+      tr: {} as Record<string, Record<string, string>>,
+    });
+  }
   return unstable_cache(
     async () => {
       const db = await getDb();
-      const likeCount = sql<number>`(select count(*)::int from likes l where l.solution_id = "solutions"."id")`;
-      const forProblem = eq(solutions.problemId, id);
-      // Each collection filters by the same problem, so none has to wait for another query to find its IDs.
-      const [solRows, cmts, revs] = await Promise.all([
-        db.select({
-          id: solutions.id, title: solutions.title, body: solutions.body, authorId: solutions.authorId,
-          createdAt: solutions.createdAt, authorName: users.name, likes: likeCount, aiStatus: solutions.aiStatus,
-          ai: solutions.ai, aiAt: solutions.aiAt, imageId: solutions.imageId, modelId: solutions.modelId,
-          translation: translations.data,
-        }).from(solutions)
-          .leftJoin(users, eq(users.id, solutions.authorId))
-          .leftJoin(translations, and(eq(translations.kind, "solution"), eq(translations.refId, solutions.id), eq(translations.lang, lang)))
-          .where(forProblem)
-          .orderBy(desc(likeCount), asc(solutions.createdAt)),
-        db.select({
-          id: comments.id, solutionId: comments.solutionId, body: comments.body, authorId: comments.authorId,
-          createdAt: comments.createdAt, authorName: users.name, translation: translations.data,
-        }).from(comments)
-          .innerJoin(solutions, eq(solutions.id, comments.solutionId))
-          .leftJoin(users, eq(users.id, comments.authorId))
-          .leftJoin(translations, and(eq(translations.kind, "comment"), eq(translations.refId, comments.id), eq(translations.lang, lang)))
-          .where(forProblem)
-          .orderBy(asc(comments.createdAt)),
-        db.select({ solutionId: reviews.solutionId, scores: reviews.scores })
-          .from(reviews)
-          .innerJoin(solutions, eq(solutions.id, reviews.solutionId))
-          .where(forProblem),
-      ]);
+      const revCol = sql`r.scores`;
+      const res = await db.execute<{ sols: CachedSolutionRow[]; comments: CachedCommentRow[] }>(sql`
+        with sol_base as (
+          select
+            s.id, s.title, s.body, s.author_id as "authorId", s.created_at as "createdAt",
+            u.name as "authorName", s.ai_status as "aiStatus", s.ai, s.ai_at as "aiAt",
+            s.image_id as "imageId", s.model_id as "modelId", t.data as translation
+          from ${solutions} s
+          left join ${users} u on u.id = s.author_id
+          left join ${translations} t on t.kind = 'solution' and t.ref_id = s.id and t.lang = ${lang}
+          where s.problem_id = ${id}
+        ),
+        like_totals as (
+          select l.solution_id, count(*)::int as total
+          from ${likes} l
+          where l.solution_id in (select id from sol_base)
+          group by l.solution_id
+        ),
+        rev_sums as (
+          select
+            r.solution_id,
+            count(*)::int as people,
+            sum(${clampedJsonScore(revCol, "impact")})::int as impact,
+            sum(${clampedJsonScore(revCol, "feasible")})::int as feasible,
+            sum(${clampedJsonScore(revCol, "equity")})::int as equity,
+            sum(${clampedJsonScore(revCol, "sustain")})::int as sustain,
+            sum(${clampedJsonScore(revCol, "evidence")})::int as evidence,
+            sum(${clampedJsonScore(revCol, "hope")})::int as hope
+          from ${reviews} r
+          where r.solution_id in (select id from sol_base)
+          group by r.solution_id
+        ),
+        sol_rows as (
+          select
+            sb.*,
+            coalesce(lt.total, 0)::int as likes,
+            case when rs.people is not null then jsonb_build_object(
+              'people', rs.people,
+              'impact', rs.impact, 'feasible', rs.feasible, 'equity', rs.equity,
+              'sustain', rs.sustain, 'evidence', rs.evidence, 'hope', rs.hope
+            ) else null end as "reviewSums"
+          from sol_base sb
+          left join like_totals lt on lt.solution_id = sb.id
+          left join rev_sums rs on rs.solution_id = sb.id
+        ),
+        cmt_rows as (
+          select
+            c.id, c.solution_id as "solutionId", c.body, c.author_id as "authorId",
+            c.created_at as "createdAt", u.name as "authorName", t.data as translation
+          from ${comments} c
+          left join ${users} u on u.id = c.author_id
+          left join ${translations} t on t.kind = 'comment' and t.ref_id = c.id and t.lang = ${lang}
+          where c.solution_id in (select id from sol_base)
+        )
+        select
+          coalesce((select jsonb_agg(to_jsonb(sr) order by sr.likes desc, sr."createdAt" asc) from sol_rows sr), '[]'::jsonb) as sols,
+          coalesce((select jsonb_agg(to_jsonb(cr) order by cr."createdAt" asc) from cmt_rows cr), '[]'::jsonb) as comments
+      `);
 
-      const reviewsBy: Record<string, Scores[]> = {};
-      for (const r of revs) {
-        (reviewsBy[r.solutionId] ??= []).push(r.scores);
-      }
+      const row = res.rows[0];
+      const solRows = row?.sols ?? [];
+      const cmtRows = row?.comments ?? [];
+      const reviewSums: Record<string, ReviewSums> = {};
       const tr: Record<string, Record<string, string>> = {};
-      const sols = solRows.map(({ translation, ...s }) => {
+      const sols = solRows.map(({ translation, reviewSums: sums, ...s }) => {
         if (translation) tr[`solution:${s.id}`] = translation;
+        if (sums) reviewSums[s.id] = sums;
         return s;
       });
-      for (const c of cmts) {
-        if (c.translation) tr[`comment:${c.id}`] = c.translation;
-      }
-      return { sols, comments: cmts, reviewsBy, tr };
+      const cmts = cmtRows.map(({ translation, ...c }) => {
+        if (translation) tr[`comment:${c.id}`] = translation;
+        return c;
+      });
+      return { sols, comments: cmts, reviewSums, tr };
     },
     ["problem-solutions", id, lang],
     { tags: [`problem:${id}`], revalidate: CACHE_REVALIDATE },
@@ -248,7 +409,7 @@ export async function getProblemSolutions(id: string, userId: string | null, lan
     sols,
     comments: pub.comments.map((c) => ({ ...c, createdAt: new Date(c.createdAt) })),
     liked: mine.liked,
-    reviewsBy: new Map(Object.entries(pub.reviewsBy)),
+    reviewSums: new Map(Object.entries(pub.reviewSums)),
     myReviews: mine.myReviews,
     tr: new Map(Object.entries(pub.tr)),
     reported: mine.reported,
@@ -266,7 +427,6 @@ export const listVisuals = unstable_cache(
       .orderBy(desc(solutions.createdAt))
       .limit(120));
     const galleryIds = db.select({ id: gallery.id }).from(gallery);
-    // Group independently so two likes and three reviews still count as two likes and three reviews.
     const likeTotals = db
       .select({ solutionId: likes.solutionId, total: count().as("total") })
       .from(likes)
@@ -282,8 +442,10 @@ export const listVisuals = unstable_cache(
     const rows = await db.with(gallery)
       .select({
         id: solutions.id, title: solutions.title, problemId: solutions.problemId, problemTitle: problems.title,
-        imageId: solutions.imageId, modelId: solutions.modelId, ai: solutions.ai,
-        likes: sql<number>`coalesce(${likeTotals.total}, 0)::int`, scores: reviewScores.scores,
+        imageId: solutions.imageId, modelId: solutions.modelId,
+        aiScores: sql<Scores | null>`nullif(${solutions.ai}->'scores', 'null'::jsonb)`,
+        likes: sql<number>`coalesce(${likeTotals.total}, 0)::int`,
+        scores: reviewScores.scores,
       })
       .from(gallery)
       .innerJoin(solutions, eq(solutions.id, gallery.id))
@@ -291,7 +453,7 @@ export const listVisuals = unstable_cache(
       .leftJoin(likeTotals, eq(likeTotals.solutionId, solutions.id))
       .leftJoin(reviewScores, eq(reviewScores.solutionId, solutions.id))
       .orderBy(desc(solutions.createdAt));
-    return rows.map(({ scores, ...row }) => ({ ...row, final: finalScore(row.ai?.scores, scores ?? []) }));
+    return rows.map(({ aiScores, scores, ...row }) => ({ ...row, final: finalScore(aiScores, scores ?? []) }));
   },
   ["visuals"],
   { tags: ["visuals"], revalidate: CACHE_REVALIDATE },

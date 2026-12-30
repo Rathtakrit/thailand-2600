@@ -1,8 +1,9 @@
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidateTag } from "next/cache";
 import { aiEnabled, judgePitch } from "./ai";
 import { CATS, label, REGIONS } from "./content";
 import { getDb, schema } from "./db";
+import { withPersonLock } from "./db/lock";
 
 const { solutions, problems, aiCalls, translations } = schema;
 
@@ -11,14 +12,33 @@ const LIMITS = {
   translate: Number(process.env.TRANSLATE_DAILY_LIMIT) || 30,
 };
 
-/** Records one AI call for this person, unless they are over today's limit. Returns false when over. */
+/** Atomically records one AI call for this person unless they are over today's limit. */
 export async function takeAiTurn(userId: string, kind: keyof typeof LIMITS): Promise<boolean> {
   const db = await getDb();
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [{ n }] = await db.select({ n: count() }).from(aiCalls).where(and(eq(aiCalls.userId, userId), eq(aiCalls.kind, kind), gt(aiCalls.createdAt, since)));
-  if (n >= LIMITS[kind]) return false;
-  await db.insert(aiCalls).values({ id: crypto.randomUUID(), userId, kind });
-  return true;
+  const res = await withPersonLock(db, `ai:${kind}:${userId}`, (tx) => tx.execute<{ id: string }>(sql`
+    with recent as (
+      select count(*)::int as n from ${aiCalls}
+      where ${aiCalls.userId} = ${userId} and ${aiCalls.kind} = ${kind} and ${aiCalls.createdAt} > ${since}
+    )
+    insert into ${aiCalls} (id, user_id, kind)
+    select ${crypto.randomUUID()}, ${userId}, ${kind}
+    from recent where n < ${LIMITS[kind]}
+    returning id
+  `));
+  return res.rows.length > 0;
+}
+
+/** Deletes AI rate-limit logs older than 7 days in bounded batches. */
+export async function pruneOldAiCalls(): Promise<void> {
+  const db = await getDb();
+  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  await db.execute(sql`
+    delete from ${aiCalls}
+    where id in (
+      select id from ${aiCalls} where ${aiCalls.createdAt} < ${cutoff} limit 500
+    )
+  `);
 }
 
 /** Runs the AI judge on one solution and stores the verdict. Never throws: failures are recorded on the row. */

@@ -3,32 +3,45 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MAP, RKEY } from "@/lib/content";
-import { PROVINCES } from "@/lib/provinces";
+import { RKEY } from "@/lib/domain";
+import type { Province } from "@/lib/provinces";
 
 const Map3DCanvas = dynamic(() => import("./Map3DCanvas"), { ssr: false });
 
+const MAP = [
+  "...N..........", "..NNN.........", ".NNNNN........", ".NNNNNN..I....", ".NNNNNN.III...", "..NNNNNIIIII..",
+  "..NNNNIIIIIII.", "..WNNCIIIIIII.", "..WCCCIIIIIII.", "..WCCCCIIIII..", "..WWCCCEE.....", "..WWCBCEE.....",
+  "..WW..EEE.....", "..WW...EE.....", "..WS..........", "..SS..........", "..SS..........", ".SS...........",
+  ".SS...........", ".SSS..........", "SSSS..........", "S.SSS.........", "..SSSS........", "...SSS........", "....SS........",
+];
+
+const DOT_PATHS = Object.entries(RKEY).map(([letter, region]) => {
+  const rad = letter === "B" ? 5 : 4.2;
+  const subpaths: string[] = [];
+  MAP.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] !== letter) continue;
+      const cx = x * 12 + 8;
+      const cy = y * 12 + 8;
+      subpaths.push(`M${cx - rad} ${cy}a${rad} ${rad} 0 1 0 ${rad * 2} 0a${rad} ${rad} 0 1 0 ${-rad * 2} 0`);
+    }
+  });
+  return { region, d: subpaths.join("") };
+});
+
 type Props = {
-  /** Problems named per region key. */
   counts: Record<string, number>;
   thai: boolean;
-  /** Region key to its display name and to the link that filters the list to it. */
   regionNames: Record<string, string>;
   hrefs: Record<string, string>;
   labels: { hint: string; show: string; aria: string };
 };
 
-/**
- * Thailand as 77 six-sided tiles you can turn by dragging. Tiles are coloured by region and stand taller
- * where problems have been named.
- * Tapping a tile shows the province's name and a link to its region.
- * The browser loads the 3D code when the map enters the viewport.
- */
 export default function Map3D({ counts, thai, regionNames, hrefs, labels }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [load3d, setLoad3d] = useState(false);
   const [ready, setReady] = useState(false);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useState<{ index: number; province: Province } | null>(null);
   const handleReady = useCallback(() => setReady(true), []);
 
   useEffect(() => {
@@ -47,27 +60,23 @@ export default function Map3D({ counts, thai, regionNames, hrefs, labels }: Prop
     return () => observer.disconnect();
   }, [load3d]);
 
-  const prov = picked === null ? null : PROVINCES[picked];
+  const prov = picked?.province ?? null;
   return (
     <div className="map3dwrap">
       <div className="map3d" ref={box} role={ready ? "img" : undefined} aria-label={ready ? labels.aria : undefined}>
-        {load3d ? <Map3DCanvas counts={counts} picked={picked} onPick={setPicked} onReady={handleReady} /> : null}
+        {load3d ? <Map3DCanvas counts={counts} picked={picked?.index ?? null} onPick={setPicked} onReady={handleReady} /> : null}
         {ready ? null : (
           <svg className="map" viewBox="0 0 172 304" role="img" aria-label={thai ? "แผนที่ประเทศไทยตามภูมิภาค" : "Thailand by region"}>
-            {MAP.flatMap((row, y) =>
-              [...row].map((ch, x) => {
-                const r = RKEY[ch];
-                if (!r) return null;
-                const n = counts[r] ?? 0;
-                return (
-                  <a key={`${x}-${y}`} href={hrefs[r]} tabIndex={-1}>
-                    <circle className={`dot${n ? " has" : ""}`} cx={x * 12 + 8} cy={y * 12 + 8} r={ch === "B" ? 5 : 4.2} opacity={n ? Math.min(1, 0.45 + n * 0.14) : 1}>
-                      <title>{`${regionNames[r]}: ${n}`}</title>
-                    </circle>
-                  </a>
-                );
-              }),
-            )}
+            {DOT_PATHS.map(({ region, d }) => {
+              const n = counts[region] ?? 0;
+              return (
+                <a key={region} href={hrefs[region]} tabIndex={-1}>
+                  <path className={`dot${n ? " has" : ""}`} d={d} opacity={n ? Math.min(1, 0.45 + n * 0.14) : 1}>
+                    <title>{`${regionNames[region]}: ${n}`}</title>
+                  </path>
+                </a>
+              );
+            })}
           </svg>
         )}
       </div>

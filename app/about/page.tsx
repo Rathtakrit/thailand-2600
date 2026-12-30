@@ -5,7 +5,7 @@ import Flutter from "@/components/Flutter";
 import GardenWalk from "@/components/GardenWalk";
 import SubmitButton from "@/components/SubmitButton";
 import { aboutText, CONTACTS } from "@/lib/about";
-import type { Lang } from "@/lib/content";
+import { CRITERIA, type Lang } from "@/lib/content";
 import { getContext, getLang } from "@/lib/session";
 
 const ContactIcon = ({ kind }: { kind: "cake" | "kiwi" }) =>
@@ -86,10 +86,24 @@ async function FeedbackBox({ searchParams, lang }: { searchParams: Promise<{ fee
 export default async function About({ searchParams }: { searchParams: Promise<{ feedback?: string | string[] }> }) {
   const lang = await getLang();
   const a = aboutText(lang);
+  const gardenLabels = {
+    label: a.gardenLabel,
+    hint: a.gardenHint,
+    hintTouch: a.gardenHintTouch,
+    more: a.gardenMore,
+    back: a.gardenBack,
+    close: a.gardenClose,
+  };
+  const gardenCriteria = CRITERIA.map((c) => ({
+    k: c.k,
+    name: c[lang],
+    desc: lang === "th" ? c.dth : c.den,
+    pillar: a.pillars[c.k],
+  }));
   return (
     <div className="pav">
       <Flutter />
-      <GardenWalk lang={lang} />
+      <GardenWalk labels={gardenLabels} criteria={gardenCriteria} />
       <div className="wrap page about">
         <header className="abouthead" id="about-thailand" tabIndex={-1}>
           <p className="eyebrow">{a.eyebrow}</p>
@@ -160,7 +174,7 @@ export default async function About({ searchParams }: { searchParams: Promise<{ 
           <ul className="people">
             {CONTACTS.map((c) => (
               <li key={c.name}>
-                <a className={`btn who ${c.icon}`} href={c.url} rel="noopener"><ContactIcon kind={c.icon} />{c.name} {a.contactOn}</a>
+                <a className={`btn who ${c.icon}`} href={c.url} rel="noopener noreferrer"><ContactIcon kind={c.icon} />{c.name} {a.contactOn}</a>
                 <span className="small">{c.role[lang]}</span>
               </li>
             ))}
