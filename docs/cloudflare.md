@@ -2,7 +2,7 @@
 
 **Decision:** The site runs on Cloudflare Workers through OpenNext, which wraps the real Next.js build. A 2026-11-18 `vinext` check flagged `next-auth` as incompatible with Workers and `cacheComponents` as only partially supported.
 
-- **Domain:** `thailand2600.rathtakrit.com` (owner's domain for now; Pincassociation will pick and point the final domain later).
+- **Domain:** `thailand2600.com`. The older `thailand2600.rathtakrit.com` opens the same site.
 - **Builds (Cloudflare Workers Builds):**
   - `main` runs `npx opennextjs-cloudflare build` + `deploy` to update the live site.
   - Other branches ("Branch previews") run `build` + `upload` to `https://<branch>-thailand-2600.rathtakrit.workers.dev`. Chosen over Cloudflare's `previews` block because `upload` reuses the live Worker's secrets and bindings instead of duplicating them in [wrangler.jsonc](../wrangler.jsonc).
@@ -16,7 +16,7 @@
   - Uploads use R2 bucket `thailand-2600-uploads` (`UPLOADS`); Next.js incremental/tag cache uses R2 bucket `thailand-2600-opennext-cache` (`NEXT_INC_CACHE_R2_BUCKET`).
   - Smart Placement (`"placement": { "mode": "smart" }` in [wrangler.jsonc](../wrangler.jsonc)) runs uncached Worker work near Tokyo.
   - [next.config.ts](../next.config.ts) excludes `@electric-sql/pglite` and aliases `@/lib/db/local` to [lib/db/local-stub.ts](../lib/db/local-stub.ts) on Cloudflare builds to stay well under the 3 MB free-plan compressed Worker limit.
-- **Dashboard secrets:** `DATABASE_URL`, `AUTH_SECRET`, `TOKENME_API_KEY` (shared with branch previews).
+- **Dashboard secrets:** `DATABASE_URL`, `AUTH_SECRET`, `TOKENME_API_KEY`, `AUTH_LINE_ID`, `AUTH_LINE_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `MODERATOR_IDS` (shared with branch previews). `/moderate` shows a signed-in person their account id.
 - **Known limits:**
   - Previews and the live site share one database and upload store; separate them before opening to the public.
   - The hosted database starts empty (no auto-seed like local PGlite).

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { addComment, askJudge, removeOwn, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
+import { addComment, askJudge, removePost, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
 import AutoRefresh from "@/components/AutoRefresh";
 import ModelView from "@/components/ModelView";
 import PitchDrawer from "@/components/PitchDrawer";
@@ -49,14 +49,19 @@ function solutionUrl(problemId: string, original: boolean, newest: boolean) {
   return `/p/${problemId}${query.size ? `?${query}` : ""}`;
 }
 
-function Remove({ kind, rid, label: text }: { kind: string; rid: string; label: string }) {
-  return (
-    <form action={removeOwn} className="inline">
+/** Shown to the author, and to moderators, who confirm first because the post is someone else's. */
+function Remove({ kind, rid, authorId, context }: { kind: "problem" | "solution" | "comment"; rid: string; authorId: string | null; context: Awaited<ReturnType<typeof getContext>> }) {
+  const { t, userId, moderator } = context;
+  const mine = !!userId && authorId === userId;
+  if (!mine && !moderator) return null;
+  const form = (
+    <form action={removePost} className="inline">
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="id" value={rid} />
-      <button className="link small" type="submit">{text}</button>
+      <button className="link small" type="submit">{mine ? t.remove : t.modRemoveYes}</button>
     </form>
   );
+  return mine ? form : <details className="mod-remove"><summary className="link small">{t.modRemovePost}</summary>{form}</details>;
 }
 
 /** Translate button, or the show original / show translation toggle once a translation exists. */
@@ -132,7 +137,7 @@ export default async function ProblemPage({ params, searchParams }: { params: Pr
           )}
           <PitchButton signIn={userId ? undefined : signIn} t={t} />
           {!userId && <p className="muted small">{t.pitchSignIn}</p>}
-          {userId && p.authorId === userId ? <Remove kind="problem" rid={p.id} label={t.remove} /> : null}
+          <Remove kind="problem" rid={p.id} authorId={p.authorId} context={context} />
         </aside>
       </div>
 
@@ -285,7 +290,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                         <div className="small muted">
                           {c.authorName ?? t.someone} · {fmtDate(c.createdAt, lang)}{" "}
                           <TrControl kind="comment" id={c.id} problemId={problemId} foreign={isForeign(c.body, lang)} translated={tr.has(`comment:${c.id}`)} showOrig={showOrig} newest={newest} canAsk={canAsk} t={t} />{" "}
-                          {userId && c.authorId === userId ? <Remove kind="comment" rid={c.id} label={t.remove} /> : null}
+                          <Remove kind="comment" rid={c.id} authorId={c.authorId} context={context} />
                         </div>
                         <p>{pick("comment", c.id)?.body ?? c.body}</p>
                       </div>
@@ -329,7 +334,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                     </form>
                   )
                 ) : null}
-                {isAuthor ? <Remove kind="solution" rid={s.id} label={t.remove} /> : null}
+                <Remove kind="solution" rid={s.id} authorId={s.authorId} context={context} />
               </div>
             </article>
           );

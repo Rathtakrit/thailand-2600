@@ -545,8 +545,10 @@ article.sol { scroll-margin-top: 16px; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 16px; }
 .problem-page .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--accent-ink); }
 .problem-page .link.small { font-size: 0.875rem; }
+.mod-remove { display: inline-block; }
+.mod-remove .inline { margin-left: 14px; }
 .problem-page .btn { white-space: normal; }
-.problem-solutions { display: grid; gap: 16px; margin-top: 36px; }
+.problem-solutions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 36px; }
 .solutions-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .solutions-heading h2 { font-size: 1.625rem; }
 .solution-sort { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); }
@@ -619,7 +621,7 @@ article.sol { scroll-margin-top: 16px; }
 .scoregrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px 16px; }
 .scoregrid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; font-weight: 400; }
 .scoregrid select { min-height: 44px; }
-.cmts { display: grid; gap: 10px; max-width: 65ch; }
+.cmts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 65ch; }
 .cmt { padding: 10px; border-radius: 12px; background: var(--bg); }
 .cform { display: flex; flex-wrap: wrap; gap: 8px; }
 .cform input { flex: 1 1 150px; min-width: 0; min-height: 44px; }
