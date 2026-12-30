@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { EXAMPLE_FILES } from "@/lib/db/seed";
+import { EXAMPLE_FILES } from "@/lib/sample-files";
 import { readUploadStream } from "@/lib/files";
 
 const CACHE_CONTROL = "public, max-age=3600";
@@ -59,6 +59,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     "Cache-Control": CACHE_CONTROL,
     // The browser must treat the file as the type we checked, never guess.
     "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
   };
   if (file.size > 0) headers["Content-Length"] = String(file.size);
   if (file.etag) headers.ETag = file.etag;

@@ -41,7 +41,7 @@ export default async function Moderate() {
             <p className="muted small">{s.authorName ?? t.someone} · <span className="num">{s.reports}</span> {s.reports === 1 ? t.modReport : t.modReports}</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {s.imageId ? <img className="vis" src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} decoding="async" /> : null}
+          {s.imageId ? <img className="vis" src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading="lazy" decoding="async" /> : null}
           {s.modelId ? <ModelView src={fileUrl(s.modelId)} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
           <div className="acts" style={{ marginTop: 0 }}>
             {s.imageId ? <Act id={s.id} what="image" text={t.modRemovePic} primary /> : null}

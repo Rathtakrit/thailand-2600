@@ -6,6 +6,7 @@ import type { Dict } from "@/lib/content";
 import type { DrawLabels } from "./DrawPad";
 import ModelView from "./ModelView";
 import SubmitButton from "./SubmitButton";
+import { stripJpegMetadata } from "@/lib/sanitize-file";
 
 const DrawPad = lazy(() => import("./DrawPad"));
 
@@ -129,7 +130,9 @@ export default function PitchForm({ problemId, t }: { problemId: string; t: Pitc
     setBusy(true);
     try {
       const body = new FormData();
-      body.append("file", blob, "picture.jpg");
+      const clean = stripJpegMetadata(new Uint8Array(await blob.arrayBuffer()));
+      if (!clean) return setError(t.picErrType);
+      body.append("file", new Blob([clean as BlobPart], { type: "image/jpeg" }), "picture.jpg");
       const res = await fetch("/api/files", { method: "POST", body });
       if (res.status === 201) {
         const saved = (await res.json()) as { id: string; url: string };

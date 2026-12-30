@@ -307,9 +307,9 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                       <p className="muted small">{t.drHint}</p>
                       <div className="scoregrid">
                         {CRITERIA.map((c) => (
-                          <label key={c.k}>
+                          <label key={c.k} htmlFor={`score-${s.id}-${c.k}`}>
                             <span>{lang === "th" ? c.th : c.en}</span>
-                            <select name={c.k} defaultValue={String(mine?.[c.k] ?? s.ai?.scores[c.k] ?? 5)}>
+                            <select id={`score-${s.id}-${c.k}`} name={c.k} defaultValue={String(mine?.[c.k] ?? s.ai?.scores[c.k] ?? 5)}>
                               {Array.from({ length: 11 }, (_, n) => <option key={n} value={n}>{n}</option>)}
                             </select>
                           </label>

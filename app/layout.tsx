@@ -23,10 +23,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang} className={`${latin.variable} ${thai.variable}`}>
       <body>
+        <a className="skip-link" href="#main-content">{lang === "th" ? "ข้ามไปยังเนื้อหา" : "Skip to content"}</a>
         <Suspense fallback={<header className="top"><div className="wrap topin"><span className="brand"><BrandMark /></span></div></header>}>
           <Header />
         </Suspense>
-        <main>
+        <main id="main-content" tabIndex={-1}>
           {children}
         </main>
       </body>

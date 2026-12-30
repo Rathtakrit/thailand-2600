@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { Scores, Verdict } from "../scoring";
 
@@ -30,6 +31,7 @@ export const problems = pgTable(
   },
   (t) => [
     index("problems_created_at").on(t.createdAt),
+    index("problems_cat_created").on(t.cat, t.createdAt),
     index("problems_region_cat_created").on(t.region, t.cat, t.createdAt),
   ],
 );
@@ -55,6 +57,7 @@ export const solutions = pgTable(
   (t) => [
     index("solutions_problem_created").on(t.problemId, t.createdAt),
     index("solutions_created_at").on(t.createdAt),
+    index("solutions_visual_created").on(t.createdAt).where(sql`image_id is not null or model_id is not null`),
     index("solutions_image_id").on(t.imageId),
     index("solutions_model_id").on(t.modelId),
   ],
@@ -128,7 +131,10 @@ export const aiCalls = pgTable(
     kind: text("kind").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("ai_calls_user_kind").on(t.userId, t.kind, t.createdAt)],
+  (t) => [
+    index("ai_calls_user_kind").on(t.userId, t.kind, t.createdAt),
+    index("ai_calls_created_at").on(t.createdAt),
+  ],
 );
 
 /** One uploaded picture or 3D model. The bytes live in file storage (lib/storage.ts) under the same id. */
@@ -142,7 +148,10 @@ export const files = pgTable(
     size: integer("size").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("files_owner_created").on(t.ownerId, t.createdAt)],
+  (t) => [
+    index("files_owner_created").on(t.ownerId, t.createdAt),
+    index("files_created_at").on(t.createdAt),
+  ],
 );
 
 /** One person saying a solution's picture or 3D model should not be on the site. One report per person per solution. */
@@ -165,5 +174,8 @@ export const feedback = pgTable(
     authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("feedback_author_created").on(t.authorId, t.createdAt)],
+  (t) => [
+    index("feedback_author_created").on(t.authorId, t.createdAt),
+    index("feedback_created_at").on(t.createdAt),
+  ],
 );

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -9,8 +9,9 @@ import { auth, signIn, signOut } from "@/auth";
 import { aiEnabled, translateFields } from "@/lib/ai";
 import { CATS, REGIONS } from "@/lib/content";
 import { getDb, schema } from "@/lib/db";
+import { withPersonLock } from "@/lib/db/lock";
 import { deleteUnusedUploads, deleteUploads } from "@/lib/files";
-import { runJudge, takeAiTurn } from "@/lib/judge";
+import { pruneOldAiCalls, runJudge, takeAiTurn } from "@/lib/judge";
 import { isModerator, removeVisual } from "@/lib/moderation";
 import { safeNext } from "@/lib/next-path";
 import { clampScore, CRIT_KEYS, type Scores } from "@/lib/scoring";
@@ -78,7 +79,7 @@ export async function sendFeedback(form: FormData) {
   const db = await getDb();
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const feedbackId = newId("f");
-  const [state] = (await db.execute<{ has_user: boolean; total: number }>(sql`
+  const [state] = await withPersonLock(db, `feedback:${authorId}`, async (tx) => (await tx.execute<{ has_user: boolean; total: number }>(sql`
     with u as (select 1 from ${schema.users} where ${schema.users.id} = ${authorId}),
     recent as (select count(*)::int as total from ${feedback} where ${feedback.authorId} = ${authorId} and ${feedback.createdAt} >= ${since}),
     ins as (
@@ -88,7 +89,7 @@ export async function sendFeedback(form: FormData) {
       returning 1
     )
     select exists(select 1 from u) as has_user, (select total from recent) as total
-  `)).rows;
+  `)).rows);
   if (!state?.has_user) await staleRedirect();
   if (state.total >= 5) redirect("/about?feedback=limit#feedback");
   redirect("/about?feedback=sent#feedback");
@@ -130,7 +131,10 @@ export async function createSolution(form: FormData) {
   await db.insert(solutions).values({ id, problemId, title, body, authorId: userId, imageId, modelId, aiStatus: judgeNow ? "pending" : "none", aiAt: judgeNow ? new Date() : null });
   if (judgeNow) after(() => runJudge(id));
   // Tidy up pictures and models that were uploaded but never posted.
-  after(() => deleteUnusedUploads().catch((err) => console.error("Upload clean-up failed", err)));
+  after(() => Promise.all([
+    deleteUnusedUploads().catch((err) => console.error("Upload clean-up failed", err)),
+    pruneOldAiCalls().catch((err) => console.error("AI call clean-up failed", err)),
+  ]));
   updateTag(`problem:${problemId}`);
   updateTag("problems");
   updateTag("home-stats");
@@ -310,6 +314,13 @@ export async function toggleVote(form: FormData) {
   refresh();
 }
 
+/** Saved translations point at posts by id only, so nothing removes them when the post goes. */
+async function deleteTranslations(refs: Partial<Record<"problem" | "solution" | "comment", string[]>>) {
+  const filters = Object.entries(refs).filter(([, ids]) => ids.length)
+    .map(([kind, ids]) => and(eq(translations.kind, kind), inArray(translations.refId, ids)));
+  if (filters.length) await (await getDb()).delete(translations).where(or(...filters));
+}
+
 /**
  * Authors can remove their own posts. A removed pitch takes its picture and 3D model with it,
  * so nothing a person deleted can still be opened by its address.
@@ -321,10 +332,15 @@ export async function removeOwn(form: FormData) {
   if (kind === "problem") {
     const [mine] = await db.select({ id: problems.id }).from(problems).where(and(eq(problems.id, id), eq(problems.authorId, userId)));
     if (!mine) return;
-    // Every pitch under the problem goes with it, so collect their files first.
-    const attached = await db.select({ imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(eq(solutions.problemId, id));
+    // Every pitch and comment under the problem goes with it, so collect their files and translations first.
+    const attached = await db.select({ id: solutions.id, imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(eq(solutions.problemId, id));
+    const solIds = attached.map((s) => s.id);
+    const cmtIds = solIds.length ? (await db.select({ id: comments.id }).from(comments).where(inArray(comments.solutionId, solIds))).map((c) => c.id) : [];
     await db.delete(problems).where(eq(problems.id, id));
-    await deleteUploads(attached.flatMap((s) => [s.imageId, s.modelId]));
+    await Promise.all([
+      deleteUploads(attached.flatMap((s) => [s.imageId, s.modelId])),
+      deleteTranslations({ problem: [id], solution: solIds, comment: cmtIds }),
+    ]);
     updateTag(`problem:${id}`);
     updateTag("problems");
     updateTag("home-stats");
@@ -335,8 +351,12 @@ export async function removeOwn(form: FormData) {
   if (kind === "solution") {
     const [mine] = await db.select({ problemId: solutions.problemId, imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));
     if (!mine) return;
+    const cmtIds = (await db.select({ id: comments.id }).from(comments).where(eq(comments.solutionId, id))).map((c) => c.id);
     await db.delete(solutions).where(eq(solutions.id, id));
-    await deleteUploads([mine.imageId, mine.modelId]);
+    await Promise.all([
+      deleteUploads([mine.imageId, mine.modelId]),
+      deleteTranslations({ solution: [id], comment: cmtIds }),
+    ]);
     updateTag(`problem:${mine.problemId}`);
     updateTag("problems");
     updateTag("home-stats");
@@ -346,7 +366,10 @@ export async function removeOwn(form: FormData) {
   if (kind === "comment") {
     const [deleted] = await db.delete(comments).where(and(eq(comments.id, id), eq(comments.authorId, userId))).returning({ solutionId: comments.solutionId });
     if (deleted) {
-      const [s] = await db.select({ problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, deleted.solutionId));
+      const [[s]] = await Promise.all([
+        db.select({ problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, deleted.solutionId)),
+        deleteTranslations({ comment: [id] }),
+      ]);
       if (s) updateTag(`problem:${s.problemId}`);
     }
   }

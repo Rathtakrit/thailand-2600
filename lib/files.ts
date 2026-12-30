@@ -1,7 +1,11 @@
-import { and, count, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
+import { and, eq, inArray, lt, notExists, or, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
-import { EXAMPLE_FILES } from "./db/seed";
+import { withPersonLock } from "./db/lock";
+import { EXAMPLE_FILES } from "./sample-files";
+import { sanitizeUpload, sniff, type FileKind } from "./sanitize-file";
 import { getStorage } from "./storage";
+
+export { sniff, type FileKind };
 
 const { files, solutions } = schema;
 
@@ -18,34 +22,38 @@ export const LIMITS = {
   perDay: Number(process.env.UPLOAD_DAILY_LIMIT) || 30,
 };
 
-export type FileKind = "image" | "model";
 export type UploadError = "too_big" | "bad_type" | "limit";
 
-const startsWith = (b: Uint8Array, sig: number[], at = 0) => sig.every((v, i) => b[at + i] === v);
-
-/** Decides the type from the file's first bytes, never from its name or what the browser claims. */
-export function sniff(b: Uint8Array): { kind: FileKind; contentType: string } | null {
-  if (startsWith(b, [0x89, 0x50, 0x4e, 0x47])) return { kind: "image", contentType: "image/png" };
-  if (startsWith(b, [0xff, 0xd8, 0xff])) return { kind: "image", contentType: "image/jpeg" };
-  if (startsWith(b, [0x52, 0x49, 0x46, 0x46]) && startsWith(b, [0x57, 0x45, 0x42, 0x50], 8)) return { kind: "image", contentType: "image/webp" };
-  if (startsWith(b, [0x67, 0x6c, 0x54, 0x46])) return { kind: "model", contentType: "model/gltf-binary" }; // "glTF" = a .glb 3D model
-  return null;
-}
-
 export async function saveUpload(ownerId: string, bytes: Uint8Array): Promise<{ id: string; kind: FileKind } | { error: UploadError }> {
-  const type = sniff(bytes);
-  if (!type) return { error: "bad_type" };
-  if (bytes.byteLength > LIMITS[type.kind]) return { error: "too_big" };
+  if (bytes.byteLength > LIMITS.model) return { error: "too_big" };
+  const clean = sanitizeUpload(bytes);
+  if (!clean) return { error: "bad_type" };
+  if (clean.bytes.byteLength > LIMITS[clean.kind]) return { error: "too_big" };
 
   const db = await getDb();
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [{ n }] = await db.select({ n: count() }).from(files).where(and(eq(files.ownerId, ownerId), gt(files.createdAt, since)));
-  if (n >= LIMITS.perDay) return { error: "limit" };
-
   const id = crypto.randomUUID().replace(/-/g, "");
-  await getStorage().put(id, bytes, type.contentType);
-  await db.insert(files).values({ id, ownerId, kind: type.kind, contentType: type.contentType, size: bytes.byteLength });
-  return { id, kind: type.kind };
+  await getStorage().put(id, clean.bytes, clean.contentType);
+  try {
+    const inserted = await withPersonLock(db, `upload:${ownerId}`, (tx) => tx.execute<{ id: string }>(sql`
+      with recent as (
+        select count(*)::int as n from ${files}
+        where ${files.ownerId} = ${ownerId} and ${files.createdAt} > ${since}
+      )
+      insert into ${files} (id, owner_id, kind, content_type, size)
+      select ${id}, ${ownerId}, ${clean.kind}, ${clean.contentType}, ${clean.bytes.byteLength}
+      from recent where n < ${LIMITS.perDay}
+      returning id
+    `));
+    if (inserted.rows.length === 0) {
+      await getStorage().remove(id).catch(() => {});
+      return { error: "limit" };
+    }
+  } catch (err) {
+    await getStorage().remove(id).catch(() => {});
+    throw err;
+  }
+  return { id, kind: clean.kind };
 }
 
 /** Reads enough chunks from a stream to sniff the magic header without buffering the whole file. */
@@ -129,7 +137,10 @@ export async function deleteUnusedUploads() {
   const unused = await db
     .select({ id: files.id })
     .from(files)
-    .leftJoin(solutions, or(eq(solutions.imageId, files.id), eq(solutions.modelId, files.id)))
-    .where(and(isNull(solutions.id), lt(files.createdAt, cutoff)));
+    .where(and(
+      lt(files.createdAt, cutoff),
+      notExists(db.select({ id: solutions.id }).from(solutions).where(or(eq(solutions.imageId, files.id), eq(solutions.modelId, files.id)))),
+    ))
+    .limit(50);
   await deleteUploads(unused.map((f) => f.id));
 }
