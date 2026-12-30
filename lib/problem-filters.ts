@@ -1,4 +1,4 @@
-import { CATS, REGIONS } from "./content.ts";
+import { CATS, REGIONS } from "./domain.ts";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 const first = (value: SearchParams[string]) => Array.isArray(value) ? value[0] : value;

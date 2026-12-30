@@ -34,20 +34,23 @@ const ROOM_CABINET = [
 
 const ROOM_SCREEN = (() => {
   const litPaths = ["", "", ""];
-  const towers = TOWERS.map(([x, top, w, c], i) => {
+  const towerPaths: Record<string, string> = { a: "", b: "", c: "" };
+  const greenPaths: string[] = [];
+  TOWERS.forEach(([x, top, w, c], i) => {
     litPaths[i % 3] += `M${x + 4} ${top + 12}h4v5h-4Z`;
     litPaths[(i + 1) % 3] += `M${x + w - 8} ${top + 24}h4v5h-4Z`;
     litPaths[(i + 2) % 3] += `M${x + 4} ${top + 36}h4v5h-4Z`;
-    return (
-      `<g>` +
-      `<rect class="rm-tower ${c}" x="${x}" y="${top}" width="${w}" height="${118 - top}" rx="3"/>` +
-      `<ellipse class="rm-green" cx="${x + w / 2}" cy="${top}" rx="${w / 2 + 1}" ry="4.5"/>` +
-      `</g>`
-    );
-  }).join("");
+    const h = 118 - top;
+    towerPaths[c] += `M${x + 3} ${top}h${w - 6}a3 3 0 0 1 3 3v${h - 6}a3 3 0 0 1-3 3h${-(w - 6)}a3 3 0 0 1-3-3v${-(h - 6)}a3 3 0 0 1 3-3Z`;
+    const rx = w / 2 + 1;
+    greenPaths.push(`M${x + w / 2 - rx} ${top}a${rx} 4.5 0 1 0 ${rx * 2} 0a${rx} 4.5 0 1 0 ${-rx * 2} 0`);
+  });
+  const towers = Object.entries(towerPaths).map(([c, d]) => `<path class="rm-tower ${c}" d="${d}"/>`).join("");
   const lit = litPaths.map((d, group) => `<path class="rm-lit l${group}" d="${d}"/>`).join("");
-  const parkDots = [14, 40, 74, 104, 132, 170, 196, 226]
-    .map((x) => `<circle class="rm-green" cx="${x}" cy="112" r="6"/>`).join("");
+  for (const x of [14, 40, 74, 104, 132, 170, 196, 226]) {
+    greenPaths.push(`M${x - 6} 112a6 6 0 1 0 12 0a6 6 0 1 0-12 0`);
+  }
+  const greens = `<path class="rm-green" d="${greenPaths.join("")}"/>`;
   return (
     `<g transform="translate(200 130)">` +
     `<rect width="240" height="140" fill="url(#rm-sky)"/>` +
@@ -67,7 +70,7 @@ const ROOM_SCREEN = (() => {
     `<g class="rm-kite k1"><path d="M150 26 L156 34 L150 44 L144 34Z"/><path class="rm-kitestring" d="M150 44 Q146 60 152 76"/></g>` +
     `<g class="rm-kite k2"><path d="M96 16 L101 22 L96 30 L91 22Z"/><path class="rm-kitestring" d="M96 30 Q93 42 98 54"/></g>` +
     `<rect class="rm-park" y="112" width="240" height="10"/>` +
-    parkDots +
+    greens +
     `<rect class="rm-water" y="122" width="240" height="18"/>` +
     `<path class="rm-ripple" d="M10 128 H30 M60 134 H86 M120 127 H140 M170 133 H200"/>` +
     `<g class="rm-boat"><path d="M0 126 H34 L40 121 L30 130 H4Z"/><path class="rm-boatroof" d="M8 119 H24 V124 H8Z"/></g>` +
@@ -79,26 +82,20 @@ const ROOM_SCREEN = (() => {
   );
 })();
 
-const ROOM_GLITTER = [
-  `<path class="rm-spark a" d="M196 109 Q196 118 205 118 Q196 118 196 127 Q196 118 187 118 Q196 118 196 109Z"/>`,
-  `<path class="rm-spark b" d="M238 106 Q238 112 244 112 Q238 112 238 118 Q238 112 232 112 Q238 112 238 106Z"/>`,
-  `<path class="rm-spark c" d="M300 100 Q300 108 308 108 Q300 108 300 116 Q300 108 292 108 Q300 108 300 100Z"/>`,
-  `<path class="rm-spark a" d="M366 108 Q366 114 372 114 Q366 114 366 120 Q366 114 360 114 Q366 114 366 108Z"/>`,
-  `<path class="rm-spark b" d="M446 110 Q446 120 456 120 Q446 120 446 130 Q446 120 436 120 Q446 120 446 110Z"/>`,
-  `<path class="rm-spark c" d="M458 169 Q458 176 465 176 Q458 176 458 183 Q458 176 451 176 Q458 176 458 169Z"/>`,
-  `<path class="rm-spark a" d="M452 228 Q452 236 460 236 Q452 236 452 244 Q452 236 444 236 Q452 236 452 228Z"/>`,
-  `<path class="rm-spark b" d="M440 278 Q440 284 446 284 Q440 284 440 290 Q440 284 434 284 Q440 284 440 278Z"/>`,
-  `<path class="rm-spark c" d="M380 283 Q380 290 387 290 Q380 290 380 297 Q380 290 373 290 Q380 290 380 283Z"/>`,
-  `<path class="rm-spark a" d="M262 282 Q262 288 268 288 Q262 288 262 294 Q262 288 256 288 Q262 288 262 282Z"/>`,
-  `<path class="rm-spark b" d="M198 273 Q198 282 207 282 Q198 282 198 291 Q198 282 189 282 Q198 282 198 273Z"/>`,
-  `<path class="rm-spark c" d="M182 213 Q182 220 189 220 Q182 220 182 227 Q182 220 175 220 Q182 220 182 213Z"/>`,
-  `<path class="rm-spark a" d="M184 154 Q184 160 190 160 Q184 160 184 166 Q184 160 178 160 Q184 160 184 154Z"/>`,
-  `<path class="rm-spark b" d="M250 155 Q250 160 255 160 Q250 160 250 165 Q250 160 245 160 Q250 160 250 155Z"/>`,
-  `<path class="rm-spark c" d="M330 144 Q330 150 336 150 Q330 150 330 156 Q330 150 324 150 Q330 150 330 144Z"/>`,
-  `<path class="rm-spark a" d="M400 185 Q400 190 405 190 Q400 190 400 195 Q400 190 395 190 Q400 190 400 185Z"/>`,
-  `<path class="rm-spark b" d="M290 225 Q290 230 295 230 Q290 230 290 235 Q290 230 285 230 Q290 230 290 225Z"/>`,
-  `<path class="rm-spark c" d="M360 244 Q360 250 366 250 Q360 250 360 256 Q360 250 354 250 Q360 250 360 244Z"/>`,
-].join("");
+const ROOM_GLITTER = (() => {
+  const groups: Record<string, string> = { a: "", b: "", c: "" };
+  const sparks: [string, number, number, number][] = [
+    ["a", 196, 118, 9], ["b", 238, 112, 6], ["c", 300, 108, 8], ["a", 366, 114, 6],
+    ["b", 446, 120, 10], ["c", 458, 176, 7], ["a", 452, 236, 8], ["b", 440, 284, 6],
+    ["c", 380, 290, 7], ["a", 262, 288, 6], ["b", 198, 282, 9], ["c", 182, 220, 7],
+    ["a", 184, 160, 6], ["b", 250, 160, 5], ["c", 330, 150, 6], ["a", 400, 190, 5],
+    ["b", 290, 230, 5], ["c", 360, 250, 6],
+  ];
+  for (const [cls, cx, cy, r] of sparks) {
+    groups[cls] += `M${cx} ${cy - r}Q${cx} ${cy} ${cx + r} ${cy}Q${cx} ${cy} ${cx} ${cy + r}Q${cx} ${cy} ${cx - r} ${cy}Q${cx} ${cy} ${cx} ${cy - r}Z`;
+  }
+  return Object.entries(groups).map(([cls, d]) => `<path class="rm-spark ${cls}" d="${d}"/>`).join("");
+})();
 
 const ROOM_FRONT = [
   `<rect class="rm-wood" x="56" y="292" width="92" height="66" rx="3"/>`,

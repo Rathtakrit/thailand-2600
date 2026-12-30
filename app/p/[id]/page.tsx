@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { addComment, askJudge, removeOwn, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
 import AutoRefresh from "@/components/AutoRefresh";
 import ModelView from "@/components/ModelView";
-import PitchForm, { PitchLink } from "@/components/PitchForm";
+import PitchDrawer from "@/components/PitchDrawer";
+import type { PitchLabels } from "@/components/PitchForm";
+import PitchLink from "@/components/PitchLink";
 import TopicIcon from "@/components/TopicIcon";
 import ScrollToHash from "@/components/ScrollToHash";
 import Radar from "@/components/Radar";
@@ -13,7 +15,7 @@ import { CATS, CRITERIA, label, REGIONS, type Dict, type Lang } from "@/lib/cont
 import { fileUrl } from "@/lib/files";
 import { getProblemSolutions, getPublicProblemHeader, getUserProblemState } from "@/lib/queries";
 import LoadingState from "@/components/LoadingState";
-import { finalScore } from "@/lib/scoring";
+import { finalScoreFromSums } from "@/lib/scoring";
 import { fmtDate, getContext } from "@/lib/session";
 
 const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
@@ -159,11 +161,11 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
   data: ReturnType<typeof getProblemSolutions>;
 }) {
   const { lang, t, userId } = context;
-  const { sols, comments, liked, reviewsBy, myReviews, tr, reported } = await data;
+  const { sols, comments, liked, reviewSums, myReviews, tr, reported } = await data;
   const canAsk = ai && !!userId;
   const pick = (kind: string, rid: string) => (showOrig ? undefined : tr.get(`${kind}:${rid}`));
   const ranked = sols
-    .map((s) => ({ s, status: s.status, final: finalScore(s.ai?.scores, reviewsBy.get(s.id) ?? []) }))
+    .map((s) => ({ s, status: s.status, final: finalScoreFromSums(s.ai?.scores, reviewSums.get(s.id)) }))
     .sort((a, b) => (b.final?.total ?? -1) - (a.final?.total ?? -1) || b.s.likes - a.s.likes);
   const ordered = ranked.map((entry, index) => ({ ...entry, rank: index + 1 }));
   if (newest) ordered.sort((a, b) => b.s.createdAt.getTime() - a.s.createdAt.getTime());
@@ -197,7 +199,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
           <p className="muted">{t.firstPitch}</p>
           <PitchButton signIn={userId ? undefined : signIn} t={t} />
         </div>}
-        {ordered.map(({ s, status, final, rank }) => {
+        {ordered.map(({ s, status, final, rank }, index) => {
           const cs = commentsBySolution.get(s.id) ?? [];
           const isLiked = liked.has(s.id);
           const sTr = pick("solution", s.id);
@@ -217,7 +219,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                   </div>
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {s.imageId ? <img className="vis" src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading="lazy" decoding="async" /> : null}
+                {s.imageId ? <img className="vis" src={fileUrl(s.imageId)} alt={`${t.picAlt} ${s.title}`} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : undefined} decoding="async" /> : null}
                 {s.modelId ? <ModelView src={fileUrl(s.modelId)} alt={`${t.modelAlt} ${s.title}`} hint={t.modelRotate} loading={t.modelLoading} /> : null}
                 <p className="prose">{sTr?.body ?? s.body}</p>
               </div>
@@ -335,11 +337,30 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
       </section>
 
       {userId ? (
-        <details id="pitch" className="pitch" open={sols.length === 0}>
-          <summary>{t.pitchBtn}</summary>
-          <PitchForm problemId={problemId} t={t} />
-        </details>
+        <PitchDrawer
+          problemId={problemId}
+          summary={t.pitchBtn}
+          defaultOpen={sols.length === 0}
+          t={pickPitchLabels(t)}
+        />
       ) : null}
     </>
   );
+}
+
+const PITCH_LABEL_KEYS: (keyof PitchLabels)[] = [
+  "dsName", "dsBody", "dsSubmit", "dsSteps", "dsIdea", "dsShow", "dsSend", "dsOptional",
+  "dsTitlePh", "dsBodyPh", "dsWhat", "dsWho", "dsWhy", "dsJudge",
+  "picHint", "picChoose", "picChange", "picRemove", "picUploading",
+  "picErrType", "picErrBig", "picErrLimit", "picErrFail",
+  "drawBtn", "drawOn", "drawTile", "drawLoading", "drawHint",
+  "drawUndo", "drawClear", "drawDone", "drawCancel", "drawColour", "drawShade", "drawSize",
+  "modelHint", "modelChoose", "modelChange", "modelRemove",
+  "modelErrType", "modelErrBig", "modelRotate", "modelLoading",
+];
+
+function pickPitchLabels(t: Dict): PitchLabels {
+  const out = {} as PitchLabels;
+  for (const key of PITCH_LABEL_KEYS) out[key] = t[key];
+  return out;
 }

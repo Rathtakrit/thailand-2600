@@ -198,7 +198,7 @@ function townHallMarkup(): string {
   const finials = [[0, -280, 1], [-70, -224, 0.7], [70, -224, 0.7]]
     .map(([x, y, s]) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-6 0h12l-2-5q6-5 0-13h-8q-6 8 0 13Z" fill="var(--pv-gold)"/>`)
     .join("");
-  const balusters = Array.from({ length: 13 }, (_, i) => `<rect x="${r(-41 + i * 6.6)}" y="-132" width="3.4" height="22" rx="1.7" fill="var(--gw-hall-trim)"/>`).join("");
+  const balusters = Array.from({ length: 13 }, (_, i) => `M${r(-41 + i * 6.6)} -132h3.4v22h-3.4Z`).join("");
   const pots = [-82, 82].map((x) => {
     const blooms = [[-9, -36], [6, -40], [-2, -26], [11, -28]]
       .map(([fx, fy]) => `<use class="garden-bloom" href="#garden-bougainvillea" x="${fx - 8}" y="${fy - 8}" width="16" height="16"/>`)
@@ -250,7 +250,7 @@ function townHallMarkup(): string {
     `<g transform="${plane(-0.006)}">` +
     `<rect x="-46" y="-110" width="92" height="7" fill="var(--gw-hall-trim)"/>` +
     `<rect x="-44" y="-136" width="88" height="5" rx="2" fill="var(--gw-hall-trim)"/>` +
-    balusters +
+    `<path d="${balusters}" fill="var(--gw-hall-trim)"/>` +
     `</g>` +
     `<path d="M-44 0H44V5H-44ZM-50 5H50V10H-50ZM-56 10H56V15H-56Z" fill="var(--gw-hall-trim)"/>` +
     `<path d="M-44 4.5H44M-50 9.5H50" stroke="var(--gw-hall-trim-shade)" stroke-width="1.5"/>` +
@@ -268,10 +268,6 @@ const GARDEN_MURAL_MARKUP = (() => {
     `<radialGradient id="garden-moon-glow"><stop offset="0%" stop-color="#ffe7af" stop-opacity=".55"/><stop offset="100%" stop-color="#ffe7af" stop-opacity="0"/></radialGradient>` +
     `<symbol id="garden-mali" viewBox="-12 -12 24 24"><path d="${fivePetalSubpaths(0, 0, 5.6, 4.6)}" fill="#fffaf0"/><circle r="2.8" fill="#f2c65b"/></symbol>` +
     `<symbol id="garden-lanthom" viewBox="-12 -12 24 24"><path d="${lanthomPetalSubpaths(0, 0)}" fill="#fff5de"/><circle r="3.4" fill="#f6c453"/></symbol>` +
-    `<symbol id="garden-orchid" viewBox="-12 -12 24 24"><path d="${fivePetalSubpaths(0, 0, 5.6, 4.5)}" fill="var(--gw-orchid)"/><circle r="3.2" fill="#fbd0e4"/><circle r="1.4" fill="#ffe4a0"/></symbol>` +
-    `<symbol id="garden-banburi" viewBox="-12 -12 24 24"><path d="${fivePetalSubpaths(0, 0, 5.6, 5)}" fill="#f8cf35"/><circle r="3.4" fill="#eea41f"/><circle r="1.3" fill="#d67f12"/></symbol>` +
-    `<symbol id="garden-ixora" viewBox="-12 -12 24 24"><path d="${ixoraSubpaths(0, 0)}" fill="#f2603f"/></symbol>` +
-    `<symbol id="garden-marigold" viewBox="-12 -12 24 24"><path d="${puff(0, 0, 8.6, 8.6, 10)}" fill="#f39a2b"/><circle r="5.4" fill="#f9b544"/><circle r="2.2" fill="#e8801f"/></symbol>` +
     `<symbol id="garden-raintree" viewBox="-12 -12 24 24"><path d="${puff(0, 0, 8.4, 8.4, 8)}" fill="#f39ab9"/><circle r="3.6" fill="#ffe1ea"/></symbol>` +
     tuftSymbolMarkup() +
     clumpSymbolMarkup("marigold") +
@@ -286,13 +282,15 @@ const GARDEN_MURAL_MARKUP = (() => {
     `<symbol id="garden-star" viewBox="-10 -10 20 20"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="currentColor"/></symbol>` +
     `</defs>`;
 
-  const starUses: string[] = [];
+  const starShapes: string[] = [];
   const starDotsDim: string[] = [];
   const starDotsBright: string[] = [];
   for (let i = 0; i < 70; i++) {
     const x = (137 * i + 83) % 1597, y = 14 + (43 * i + 71) % 420;
-    if (i % 5 === 0) starUses.push(`<use href="#garden-star" x="${x}" y="${y}" width="12" height="12"/>`);
-    else if (i % 3) starDotsDim.push(circleSubpath(x, y, 1.3));
+    if (i % 5 === 0) {
+      const cx = x + 6, cy = y + 6;
+      starShapes.push(`M${cx} ${cy - 6}Q${cx + 0.6} ${cy - 0.6} ${cx + 6} ${cy}Q${cx + 0.6} ${cy + 0.6} ${cx} ${cy + 6}Q${cx - 0.6} ${cy + 0.6} ${cx - 6} ${cy}Q${cx - 0.6} ${cy - 0.6} ${cx} ${cy - 6}Z`);
+    } else if (i % 3) starDotsDim.push(circleSubpath(x, y, 1.3));
     else starDotsBright.push(circleSubpath(x, y, 2));
   }
 
@@ -320,13 +318,13 @@ const GARDEN_MURAL_MARKUP = (() => {
     `<use class="garden-bloom" href="#garden-clump-${flower}" x="${r(x - w / 2)}" y="${r(y - (w * 58) / 60)}" width="${r(w)}" height="${r(w)}"/>`,
   ).join("");
 
-  const frangipaniCrowns = [[-40, -124, 34], [6, -150, 38], [46, -126, 34], [-14, -142, 28], [28, -146, 28]]
-    .map(([x, y, s]) => `<path d="${puff(x, y, s, s * 0.8, 8)}" fill="var(--gw-leaf)"/>`).join("");
+  const frangipaniCrowns = `<path d="${[[-40, -124, 34], [6, -150, 38], [46, -126, 34], [-14, -142, 28], [28, -146, 28]]
+    .map(([x, y, s]) => puff(x, y, s, s * 0.8, 8)).join("")}" fill="var(--gw-leaf)"/>`;
   const frangipaniBlooms = [[-54, -128], [-32, -140], [-36, -112], [-6, -166], [12, -150], [24, -168], [40, -136], [58, -122], [46, -152], [-18, -148], [-4, -134]]
-    .map(([x, y]) => `<use class="garden-bloom" href="#garden-lanthom" x="${x - 11}" y="${y - 11}" width="22" height="22"/>`).join("");
+    .map(([x, y]) => `<use href="#garden-lanthom" x="${x - 11}" y="${y - 11}" width="22" height="22"/>`).join("");
 
-  const showerCrowns = [[-70, -190, 66, 48], [10, -222, 78, 54], [80, -186, 62, 46], [0, -165, 72, 46]]
-    .map(([x, y, rx, ry]) => `<path d="${puff(x, y, rx, ry, 10)}" fill="var(--gw-shower-tree)"/>`).join("");
+  const showerCrowns = `<path d="${[[-70, -190, 66, 48], [10, -222, 78, 54], [80, -186, 62, 46], [0, -165, 72, 46]]
+    .map(([x, y, rx, ry]) => puff(x, y, rx, ry, 10)).join("")}" fill="var(--gw-shower-tree)"/>`;
   const showerA: string[] = [];
   const showerB: string[] = [];
   for (let i = 0; i < 13; i++) {
@@ -338,18 +336,31 @@ const GARDEN_MURAL_MARKUP = (() => {
     }
   }
 
-  const fencePosts = [1190, 1250, 1310, 1370, 1430, 1490, 1550].map((x) =>
-    `<g><rect x="${x - 5}" y="630" width="10" height="74" rx="5" fill="var(--gw-bark)"/><path d="M${x - 5} 660h10M${x - 5} 686h10" stroke="var(--gw-wood-light)" stroke-width="2" opacity=".7"/></g>`,
-  ).join("");
-  const fenceVines = Array.from({ length: 22 }, (_, i) => {
+  const fencePostXs = [1190, 1250, 1310, 1370, 1430, 1490, 1550];
+  const fencePosts =
+    fencePostXs.map((x) => `<rect x="${x - 5}" y="630" width="10" height="74" rx="5" fill="var(--gw-bark)"/>`).join("") +
+    `<path d="${fencePostXs.map((x) => `M${x - 5} 660h10M${x - 5} 686h10`).join("")}" stroke="var(--gw-wood-light)" stroke-width="2" opacity=".7"/>`;
+  const fenceLeafPaths: string[] = [];
+  const fencePeas: string[] = [];
+  for (let i = 0; i < 22; i++) {
     const x = 1188 + i * 19, y = 646 + ((i * 7) % 4) * 9;
-    return `<g><path d="${puff(x, y, 8, 6, 5)}" fill="var(--gw-leaf)"/>${i % 2 === 0 ? `<use class="garden-bloom" href="#garden-pea" x="${x - 2}" y="${y - 15}" width="17" height="17"/>` : ""}</g>`;
-  }).join("");
+    fenceLeafPaths.push(puff(x, y, 8, 6, 5));
+    if (i % 2 === 0) fencePeas.push(`<use href="#garden-pea" x="${x - 2}" y="${y - 15}" width="17" height="17"/>`);
+  }
+  const fenceVines = `<path d="${fenceLeafPaths.join("")}" fill="var(--gw-leaf)"/>${fencePeas.join("")}`;
 
-  const rainTreeCrowns = [[40, 120, 150], [200, 50, 160], [370, 120, 140], [100, 280, 130], [300, 270, 125], [480, 230, 92], [-10, 300, 110]]
-    .map(([x, y, s], i) =>
-      `<g><path d="${puff(x, y, s, s, Math.round(s / 13))}" fill="${i % 3 ? "var(--gw-leaf)" : "var(--gw-far-tree)"}"/><path d="${puff(x - s * 0.28, y - s * 0.3, s * 0.42, s * 0.42, 7)}" fill="var(--gw-leaf-light)" opacity=".5"/></g>`,
-    ).join("");
+  const rainLeaf: string[] = [];
+  const rainFar: string[] = [];
+  const rainLight: string[] = [];
+  [[40, 120, 150], [200, 50, 160], [370, 120, 140], [100, 280, 130], [300, 270, 125], [480, 230, 92], [-10, 300, 110]]
+    .forEach(([x, y, s], i) => {
+      (i % 3 ? rainLeaf : rainFar).push(puff(x, y, s, s, Math.round(s / 13)));
+      rainLight.push(puff(x - s * 0.28, y - s * 0.3, s * 0.42, s * 0.42, 7));
+    });
+  const rainTreeCrowns =
+    `<path d="${rainFar.join("")}" fill="var(--gw-far-tree)"/>` +
+    `<path d="${rainLeaf.join("")}" fill="var(--gw-leaf)"/>` +
+    `<path d="${rainLight.join("")}" fill="var(--gw-leaf-light)" opacity=".5"/>`;
   const rainTreeBlooms = [[60, 210], [150, 160], [255, 120], [340, 205], [430, 175], [120, 330], [235, 300], [350, 300], [20, 290], [470, 255], [200, 230], [90, 90], [300, 60], [410, 95], [-20, 200]]
     .map(([x, y]) => `<use class="garden-bloom" href="#garden-raintree" x="${x - 12}" y="${y - 12}" width="24" height="24"/>`).join("");
 
@@ -362,7 +373,7 @@ const GARDEN_MURAL_MARKUP = (() => {
     defs,
     `<rect width="1600" height="900" fill="url(#garden-sky)"/>`,
     `<g class="garden-day"><circle cx="1230" cy="160" r="86" fill="#ffe9b0" opacity=".55"/><circle cx="1230" cy="160" r="54" fill="#ffd56e"/></g>`,
-    `<g class="garden-night" color="#ffe7af"><circle cx="1220" cy="158" r="88" fill="url(#garden-moon-glow)"/><path d="M1240 104a58 58 0 1 1-48 92 52 52 0 0 0 48-92Z" fill="currentColor" class="garden-moon"/>${starUses.join("")}<path d="${starDotsDim.join("")}" fill="currentColor" opacity=".55"/><path d="${starDotsBright.join("")}" fill="currentColor" opacity=".85"/></g>`,
+    `<g class="garden-night" color="#ffe7af"><circle cx="1220" cy="158" r="88" fill="url(#garden-moon-glow)"/><path d="M1240 104a58 58 0 1 1-48 92 52 52 0 0 0 48-92Z" fill="currentColor" class="garden-moon"/><path d="${starShapes.join("")}" fill="currentColor"/><path d="${starDotsDim.join("")}" fill="currentColor" opacity=".55"/><path d="${starDotsBright.join("")}" fill="currentColor" opacity=".85"/></g>`,
     `<g opacity=".92"><use href="#garden-cloud" x="170" y="96" width="300" height="105"/><use href="#garden-cloud" x="900" y="70" width="240" height="84"/><use href="#garden-cloud" x="520" y="236" width="150" height="52"/><use href="#garden-cloud" x="1320" y="292" width="170" height="60"/></g>`,
     `<path d="M0 420Q200 360 420 400T820 392Q1050 350 1260 395T1600 380V480H0Z" fill="var(--gw-hill)"/>`,
     `<path d="M0 455Q180 420 380 445T760 452Q960 425 1180 450T1600 440V490H0Z" fill="var(--gw-hill-near)"/>`,

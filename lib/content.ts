@@ -1,56 +1,11 @@
-export type Lang = "en" | "th";
-export type CritKey = "impact" | "feasible" | "equity" | "sustain" | "evidence" | "hope";
+import { CATS, CRITERIA, label, REGIONS, RKEY, type CritKey, type Lang } from "./domain.ts";
 
-/** [key, English, Thai] */
-export const CATS: [string, string, string][] = [
-  ["edu", "Education", "การศึกษา"],
-  ["health", "Health", "สุขภาพ"],
-  ["env", "Environment", "สิ่งแวดล้อม"],
-  ["econ", "Economy and work", "เศรษฐกิจและการทำงาน"],
-  ["city", "Cities and transport", "เมืองและการคมนาคม"],
-  ["gov", "Government", "รัฐและความโปร่งใส"],
-  ["farm", "Farming", "การเกษตร"],
-  ["society", "Society and ageing", "สังคมและผู้สูงอายุ"],
-];
-
-export const REGIONS: [string, string, string][] = [
-  ["all", "Nationwide", "ทั่วประเทศ"],
-  ["north", "North", "ภาคเหนือ"],
-  ["isan", "Isan", "ภาคอีสาน"],
-  ["central", "Central", "ภาคกลาง"],
-  ["bkk", "Bangkok", "กรุงเทพฯ"],
-  ["east", "East", "ภาคตะวันออก"],
-  ["west", "West", "ภาคตะวันตก"],
-  ["south", "South", "ภาคใต้"],
-];
-
-/** Stylised dot map of Thailand; each letter is one dot in a region. */
-export const MAP = [
-  "...N..........", "..NNN.........", ".NNNNN........", ".NNNNNN..I....", ".NNNNNN.III...", "..NNNNNIIIII..",
-  "..NNNNIIIIIII.", "..WNNCIIIIIII.", "..WCCCIIIIIII.", "..WCCCCIIIII..", "..WWCCCEE.....", "..WWCBCEE.....",
-  "..WW..EEE.....", "..WW...EE.....", "..WS..........", "..SS..........", "..SS..........", ".SS...........",
-  ".SS...........", ".SSS..........", "SSSS..........", "S.SSS.........", "..SSSS........", "...SSS........", "....SS........",
-];
-export const RKEY: Record<string, string> = { N: "north", I: "isan", C: "central", B: "bkk", E: "east", W: "west", S: "south" };
-
-export const CRITERIA: { k: CritKey; en: string; th: string; den: string; dth: string }[] = [
-  { k: "impact", en: "Impact", th: "ผลกระทบ", den: "How much better does life get, and for how many people?", dth: "ข้อเสนอนี้ช่วยให้ชีวิตดีขึ้นแค่ไหน แล้วมีคนได้ประโยชน์กี่คน?" },
-  { k: "feasible", en: "Feasibility", th: "ความเป็นไปได้", den: "Is there a believable path from today to 2600, with budget, technology and institutions Thailand has or could build?", dth: "มีแผนที่ทำได้จริงจากวันนี้ถึงปี 2600 ไหม เมื่อดูจากงบ เทคโนโลยี และหน่วยงานที่ไทยมีอยู่หรือพัฒนาขึ้นได้?" },
-  { k: "equity", en: "Fairness", th: "ความเป็นธรรม", den: "Does it reach people outside Bangkok, people with low incomes, the old and the left out?", dth: "คนที่อยู่นอกกรุงเทพฯ คนรายได้น้อย ผู้สูงอายุ และคนที่มักถูกมองข้าม จะได้ประโยชน์ด้วยไหม?" },
-  { k: "sustain", en: "Sustainability", th: "ความยั่งยืน", den: "Will it still work in 30 years, for the land, the water and the public budget?", dth: "อีก 30 ปี วิธีนี้ยังใช้ได้ไหม โดยไม่ทำให้ดินและน้ำเสียหายหรือใช้งบประมาณรัฐเกินตัว?" },
-  { k: "evidence", en: "Evidence", th: "หลักฐาน", den: "Is it backed by data, a pilot, or a place where it has already worked?", dth: "มีข้อมูล โครงการนำร่อง หรือตัวอย่างจากที่อื่นที่ทำแล้วได้ผลไหม?" },
-  { k: "hope", en: "Imagination", th: "จินตนาการ", den: "Does it widen what people believe Thailand can become?", dth: "ข้อเสนอนี้ช่วยให้คนมองเห็นความเป็นไปได้ใหม่ ๆ ของประเทศไทยไหม?" },
-];
-
-export const label = (list: [string, string, string][], key: string, lang: Lang) => {
-  const row = list.find((r) => r[0] === key);
-  return row ? (lang === "th" ? row[2] : row[1]) : key;
-};
+export { CATS, CRITERIA, label, REGIONS, RKEY, type CritKey, type Lang };
 
 const en = {
   sortLabel: "Sort", sectionsLabel: "Sections",
   switchLang: "ไทย", accountMenu: "Account",
-  tabHome: "Home", tabProblems: "Problems", browse: "Browse problems", propose: "Name a problem", signIn: "Sign in", signOut: "Sign out",
+  tabHome: "Home", tabProblems: "Problems", tabAbout: "About", browse: "Browse problems", propose: "Name a problem", signIn: "Sign in", signOut: "Sign out",
   h1: "What should Thailand be like in 2600?",
   lede: "Name a problem you see. Pitch a way to fix it. Every pitch is judged in the open on six criteria, first by an AI judge, then by people.",
   quote: "“Thailand 2600 encourages everyone to propose the solution they believe would solve the problem by 2600.”",
@@ -102,7 +57,7 @@ const en = {
 const th: typeof en = {
   sortLabel: "เรียงตาม", sectionsLabel: "เมนูหลักของเว็บไซต์",
   switchLang: "EN", accountMenu: "บัญชีผู้ใช้",
-  tabHome: "หน้าแรก", tabProblems: "ปัญหา", browse: "ดูปัญหาทั้งหมด", propose: "เสนอปัญหา", signIn: "เข้าสู่ระบบ", signOut: "ออกจากระบบ",
+  tabHome: "หน้าแรก", tabProblems: "ปัญหา", tabAbout: "เกี่ยวกับเรา", browse: "ดูปัญหาทั้งหมด", propose: "เสนอปัญหา", signIn: "เข้าสู่ระบบ", signOut: "ออกจากระบบ",
   h1: "อยากให้ประเทศไทยในปี 2600 เป็นแบบไหน?",
   lede: "เห็นปัญหาอะไรในไทย? บอกเราได้เลย ถ้ามีไอเดียแก้ ก็เสนอได้ ทุกข้อเสนอได้รับคะแนนอย่างเปิดเผยตามเกณฑ์ 6 ข้อ โดยกรรมการ AI ให้คะแนนก่อน แล้วทุกคนมีส่วนร่วมให้คะแนนได้",
   quote: "“Thailand 2600 ชวนทุกคนเสนอวิธีที่เชื่อว่าจะแก้ปัญหาได้จริงภายใน พ.ศ. 2600”",

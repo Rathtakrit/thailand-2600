@@ -3,6 +3,7 @@ import { Poppins, Prompt } from "next/font/google";
 import { Suspense } from "react";
 import Header from "@/components/Header";
 import BrandMark from "@/components/BrandMark";
+import { getLang } from "@/lib/session";
 import "./globals.css";
 
 // Poppins is round and easy to read but has no Thai letters; Prompt is its Thai partner and fills them in.
@@ -17,9 +18,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { viewportFit: "cover" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
   return (
-    <html lang="th" className={`${latin.variable} ${thai.variable}`}>
+    <html lang={lang} className={`${latin.variable} ${thai.variable}`}>
       <body>
         <Suspense fallback={<header className="top"><div className="wrap topin"><span className="brand"><BrandMark /></span></div></header>}>
           <Header />

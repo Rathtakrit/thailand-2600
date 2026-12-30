@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { setLang, signOutNow } from "@/app/actions";
-import { aboutText } from "@/lib/about";
 import { getContext } from "@/lib/session";
 import NavTabs from "./NavTabs";
-import DocumentLang from "./DocumentLang";
 import { SignInLink } from "./SignInLink";
 import TabBar from "./TabBar";
 import BrandMark from "./BrandMark";
 
 export default async function Header() {
   const { lang, t, userId, userName, userImage, moderator } = await getContext();
-  const tabs = { problems: t.tabProblems, visuals: t.tabVisuals, about: aboutText(lang).tab, label: t.sectionsLabel };
+  const tabs = { problems: t.tabProblems, visuals: t.tabVisuals, about: t.tabAbout, label: t.sectionsLabel };
   const nextLang = lang === "th" ? "en" : "th";
   const avatar = (
     <span className="avatar" aria-hidden="true">
@@ -24,7 +22,6 @@ export default async function Header() {
   return (
     <>
       <header className="top">
-        <DocumentLang lang={lang} />
         <div className="wrap topin">
           <Link className="brand" href="/" draggable={false}><BrandMark /></Link>
           <NavTabs {...tabs} />
