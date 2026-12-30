@@ -57,6 +57,13 @@
       "when": 1796823241309,
       "tag": "0007_abnormal_azazel",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797745599523,
+      "tag": "0008_mean_sway",
+      "breakpoints": true
     }
   ]
 }

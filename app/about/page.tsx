@@ -174,7 +174,7 @@ export default async function About({ searchParams }: { searchParams: Promise<{ 
           <ul className="people">
             {CONTACTS.map((c) => (
               <li key={c.name}>
-                <a className={`btn who ${c.icon}`} href={c.url} rel="noopener"><ContactIcon kind={c.icon} />{c.name} {a.contactOn}</a>
+                <a className={`btn who ${c.icon}`} href={c.url} rel="noopener noreferrer"><ContactIcon kind={c.icon} />{c.name} {a.contactOn}</a>
                 <span className="small">{c.role[lang]}</span>
               </li>
             ))}
