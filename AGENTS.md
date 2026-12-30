@@ -46,7 +46,7 @@ decide; the AI plans, explains, builds and checks. This file is the one rules fi
   `http://localhost:3000`) on its own line, plus how to stop it.
 - **Online:** every push to a branch other than `main` builds a preview at
   `https://<branch>-thailand-2600.rathtakrit.workers.dev` in about 3 minutes. Merging into `main` updates the live
-  site, `https://thailand2600.rathtakrit.com`. The exact preview link is in the "Workers Builds" check on the PR
+  site, `https://thailand2600.com`. The exact preview link is in the "Workers Builds" check on the PR
   (open its details); use that one if the branch name has capitals or symbols.
 - Both ask for an email code first (Cloudflare Access): only the two of us can open them, and the code lasts 24 hours.
   Test on a phone too.
