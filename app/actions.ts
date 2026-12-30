@@ -322,16 +322,17 @@ async function deleteTranslations(refs: Partial<Record<"problem" | "solution" | 
 }
 
 /**
- * Authors can remove their own posts. A removed pitch takes its picture and 3D model with it,
- * so nothing a person deleted can still be opened by its address.
+ * Authors can remove their own posts, and moderators can remove anyone's. A removed pitch takes its
+ * picture and 3D model with it, so nothing that was deleted can still be opened by its address.
  */
-export async function removeOwn(form: FormData) {
+export async function removePost(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
+  const moderator = isModerator(userId);
   const kind = String(form.get("kind")), id = text(form, "id", 40);
   const db = await getDb();
   if (kind === "problem") {
-    const [mine] = await db.select({ id: problems.id }).from(problems).where(and(eq(problems.id, id), eq(problems.authorId, userId)));
-    if (!mine) return;
+    const [post] = await db.select({ id: problems.id }).from(problems).where(and(eq(problems.id, id), moderator ? undefined : eq(problems.authorId, userId)));
+    if (!post) return;
     // Every pitch and comment under the problem goes with it, so collect their files and translations first.
     const attached = await db.select({ id: solutions.id, imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(eq(solutions.problemId, id));
     const solIds = attached.map((s) => s.id);
@@ -349,22 +350,22 @@ export async function removeOwn(form: FormData) {
     redirect("/problems");
   }
   if (kind === "solution") {
-    const [mine] = await db.select({ problemId: solutions.problemId, imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), eq(solutions.authorId, userId)));
-    if (!mine) return;
+    const [post] = await db.select({ problemId: solutions.problemId, imageId: solutions.imageId, modelId: solutions.modelId }).from(solutions).where(and(eq(solutions.id, id), moderator ? undefined : eq(solutions.authorId, userId)));
+    if (!post) return;
     const cmtIds = (await db.select({ id: comments.id }).from(comments).where(eq(comments.solutionId, id))).map((c) => c.id);
     await db.delete(solutions).where(eq(solutions.id, id));
     await Promise.all([
-      deleteUploads([mine.imageId, mine.modelId]),
+      deleteUploads([post.imageId, post.modelId]),
       deleteTranslations({ solution: [id], comment: cmtIds }),
     ]);
-    updateTag(`problem:${mine.problemId}`);
+    updateTag(`problem:${post.problemId}`);
     updateTag("problems");
     updateTag("home-stats");
     updateTag("top-pitches");
-    if (mine.imageId || mine.modelId) updateTag("visuals");
+    if (post.imageId || post.modelId) updateTag("visuals");
   }
   if (kind === "comment") {
-    const [deleted] = await db.delete(comments).where(and(eq(comments.id, id), eq(comments.authorId, userId))).returning({ solutionId: comments.solutionId });
+    const [deleted] = await db.delete(comments).where(and(eq(comments.id, id), moderator ? undefined : eq(comments.authorId, userId))).returning({ solutionId: comments.solutionId });
     if (deleted) {
       const [[s]] = await Promise.all([
         db.select({ problemId: solutions.problemId }).from(solutions).where(eq(solutions.id, deleted.solutionId)),

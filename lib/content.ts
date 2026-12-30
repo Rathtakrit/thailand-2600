@@ -28,7 +28,7 @@ const en = {
   commentSignIn: "Sign in to comment",
   siTitle: "Your ticket to 2600", siLede: "One tap. No new password.",
   siPrivacyShort: "We keep your name and picture. Your posts are public.", siPrivacyHead: "What we keep",
-  siPrivacy: "Your display name and profile picture from LINE or Google, and what you post here: problems, solutions, pictures, 3D models, comments, likes and scores. Your posts are public. Feedback you send from the About page is read only by the two people who make this site. Solutions are sent to an AI service to be scored and translated. We never see your password, and we do not sell or share your details. To have your account and posts removed, ask the person who invited you.",
+  siPrivacy: "Your display name and profile picture from LINE or Google, and what you post here: problems, solutions, pictures, 3D models, comments, likes and scores. Your posts are public. Feedback you send from the About page is read only by the two people who make this site. The text of each solution, and of the problem it answers, is sent to DeepSeek, an AI service based in China, to be scored. The text of a problem, solution or comment is also sent there when someone asks for a translation. We do not send your name or profile picture. We never see your password, and we do not sell your details. You can remove your own posts at any time. To have your account removed, write to us with the feedback form on the About page.",
   siLine: "Continue with LINE", siGoogle: "Continue with Google", siNotSet: "not set up yet",
   siTicket: { title: "BOARDING PASS", from: "FROM", to: "TO", passenger: "PASSENGER", you: "You", seat: "SEAT", any: "Any", yearsLeft: "YEARS LEFT" },
   siDev: "Local test account", siDevHint: "Only on this computer, for testing. It does not exist on the public site.", siDevName: "Display name", siDevGo: "Enter",
@@ -50,7 +50,7 @@ const en = {
   report: "Report the picture or model", reported: "Reported. A moderator will look at it.",
   modFeedback: "Feedback", modFeedbackEmpty: "No feedback yet.",
   modTab: "Moderate", modHead: "Reported pictures and models", modLede: "Pictures and 3D models that people have reported. Remove what should not be on the site, or keep it and clear the reports.", modEmpty: "Nothing has been reported.",
-  modRemovePic: "Remove picture", modRemoveModel: "Remove 3D model", modKeep: "Keep it", modReports: "reports", modReport: "report", modNot: "This page is for moderators.", modYourId: "Your account id is", modHow: "To moderate, add it to MODERATOR_IDS in the settings file (.env.local) and restart the site.",
+  modRemovePost: "Remove as moderator", modRemoveYes: "Yes, remove it for everyone", modRemovePic: "Remove picture", modRemoveModel: "Remove 3D model", modKeep: "Keep it", modReports: "reports", modReport: "report", modNot: "This page is for moderators.", modYourId: "Your account id is", modHow: "To moderate, add it to MODERATOR_IDS in the settings file (.env.local) and restart the site.",
   notFound: "This problem is no longer here.",
 };
 
@@ -80,7 +80,7 @@ const th: typeof en = {
   commentSignIn: "เข้าสู่ระบบเพื่อแสดงความคิดเห็น",
   siTitle: "ตั๋วของคุณสู่ปี 2600", siLede: "แตะครั้งเดียว ไม่ต้องตั้งรหัสผ่านใหม่",
   siPrivacyShort: "เราเก็บชื่อและรูปโปรไฟล์ของคุณ ทุกคนมองเห็นโพสต์ของคุณได้", siPrivacyHead: "เราเก็บข้อมูลอะไรบ้าง?",
-  siPrivacy: "เราเก็บชื่อที่แสดงและรูปโปรไฟล์จาก LINE หรือ Google รวมถึงปัญหา ทางแก้ ภาพ โมเดล 3 มิติ ความคิดเห็น การกดถูกใจ และคะแนนที่คุณให้บนเว็บนี้ ทุกคนมองเห็นโพสต์ของคุณได้ ส่วนข้อความที่ส่งจากหน้า “เกี่ยวกับเรา” มีแค่เราสองคนที่ทำเว็บนี้อ่าน เราส่งข้อเสนอทางแก้ให้บริการ AI เพื่อให้คะแนนและแปลภาษา เราไม่เห็นรหัสผ่านของคุณ และไม่ขายหรือแบ่งปันข้อมูลของคุณ หากต้องการลบบัญชีและโพสต์ ให้แจ้งคนที่เชิญคุณ",
+  siPrivacy: "เราเก็บชื่อที่แสดงและรูปโปรไฟล์จาก LINE หรือ Google รวมถึงปัญหา ทางแก้ ภาพ โมเดล 3 มิติ ความคิดเห็น การกดถูกใจ และคะแนนที่คุณให้บนเว็บนี้ ทุกคนมองเห็นโพสต์ของคุณได้ ส่วนข้อความที่ส่งจากหน้า “เกี่ยวกับเรา” มีแค่เราสองคนที่ทำเว็บนี้อ่าน เราส่งข้อความของทางแก้และปัญหาที่เกี่ยวข้องให้ DeepSeek ซึ่งเป็นบริการ AI จากประเทศจีน เพื่อให้คะแนน และส่งข้อความของปัญหา ทางแก้ หรือความคิดเห็นเมื่อมีคนกดแปลภาษา โดยไม่ส่งชื่อหรือรูปโปรไฟล์ของคุณ เราไม่เห็นรหัสผ่านของคุณ และไม่ขายข้อมูลของคุณ คุณลบโพสต์ของตัวเองได้ทุกเมื่อ หากต้องการลบบัญชี ให้ส่งข้อความถึงเราผ่านแบบฟอร์มความคิดเห็นในหน้า “เกี่ยวกับเรา”",
   siLine: "เข้าสู่ระบบด้วย LINE", siGoogle: "เข้าสู่ระบบด้วย Google", siNotSet: "ยังไม่ได้ตั้งค่า",
   siTicket: { title: "บัตรผ่านขึ้นเครื่อง", from: "ต้นทาง", to: "ปลายทาง", passenger: "ผู้โดยสาร", you: "คุณ", seat: "ที่นั่ง", any: "ตรงไหนก็ได้", yearsLeft: "ปีที่เหลือ" },
   siDev: "บัญชีทดสอบในเครื่อง", siDevHint: "บัญชีนี้ใช้ทดสอบได้เฉพาะในคอมพิวเตอร์เครื่องนี้ ใช้บนเว็บไซต์จริงไม่ได้", siDevName: "ชื่อที่แสดงบนเว็บ", siDevGo: "เข้าใช้งาน",
@@ -102,7 +102,7 @@ const th: typeof en = {
   report: "รายงานภาพหรือโมเดล", reported: "ส่งรายงานแล้ว ผู้ดูแลจะตรวจสอบ",
   modFeedback: "ความคิดเห็นจากผู้ใช้", modFeedbackEmpty: "ยังไม่มีความคิดเห็นส่งเข้ามา",
   modTab: "หน้าผู้ดูแล", modHead: "ภาพและโมเดลที่มีคนแจ้ง", modLede: "รายการนี้รวมภาพและโมเดล 3 มิติที่มีคนแจ้ง ลบสิ่งที่ไม่ควรอยู่บนเว็บ หรือเลือกเก็บไว้และล้างรายการแจ้ง", modEmpty: "ยังไม่มีรายการที่ถูกแจ้ง",
-  modRemovePic: "ลบภาพ", modRemoveModel: "ลบโมเดล 3 มิติ", modKeep: "เก็บไว้", modReports: "รายงาน", modReport: "รายงาน", modNot: "หน้านี้สำหรับผู้ดูแล", modYourId: "รหัสบัญชีของคุณ:", modHow: "หากต้องการสิทธิ์ผู้ดูแล ให้เพิ่มรหัสบัญชีนี้ใน MODERATOR_IDS ในไฟล์ .env.local แล้วรีสตาร์ตเว็บไซต์",
+  modRemovePost: "ลบในฐานะผู้ดูแล", modRemoveYes: "ยืนยันลบสำหรับทุกคน", modRemovePic: "ลบภาพ", modRemoveModel: "ลบโมเดล 3 มิติ", modKeep: "เก็บไว้", modReports: "รายงาน", modReport: "รายงาน", modNot: "หน้านี้สำหรับผู้ดูแล", modYourId: "รหัสบัญชีของคุณ:", modHow: "หากต้องการสิทธิ์ผู้ดูแล ให้เพิ่มรหัสบัญชีนี้ใน MODERATOR_IDS ในไฟล์ .env.local แล้วรีสตาร์ตเว็บไซต์",
   notFound: "ไม่พบปัญหานี้แล้ว",
 };
 
