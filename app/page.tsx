@@ -7,6 +7,7 @@ import TopicIcon from "@/components/TopicIcon";
 import { CRITERIA, dict } from "@/lib/content";
 import { currentBeYear, homeStats, topPitches } from "@/lib/queries";
 import { getLang } from "@/lib/session";
+import { SITE_URL } from "@/lib/site";
 
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
 
@@ -17,6 +18,9 @@ function thaiQuestion(text: string) {
   );
 }
 
+// Tells Google which name to show above the address in search results.
+const SITE_NAME = JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", name: "Thailand 2600", alternateName: ["ประเทศไทย 2600", "thailand2600.com"], url: `${SITE_URL}/` });
+
 export default async function Home() {
   const [lang, stats, pitches] = await Promise.all([getLang(), homeStats(), topPitches()]);
   const beYear = currentBeYear();
@@ -24,6 +28,7 @@ export default async function Home() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_NAME }} />
       <section className="intro">
         <Room year={beYear} label={t.roomAlt} tvLabel={t.tvLabel} />
         <p className="introhook">{t.introHook.replace("{year}", String(beYear))}</p>
