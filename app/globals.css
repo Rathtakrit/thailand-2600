@@ -495,6 +495,7 @@ select, input[type="text"], textarea { background: var(--surface); border: 1px s
 .crit h3 span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--topic-env-bg); color: var(--ink); font-size: 1rem; }
 .crit p { text-wrap: balance; }
 .crit p span { white-space: nowrap; }
+.how .steps { margin-bottom: 18px; }
 .steps li { display: flex; align-items: center; gap: 12px; }
 .step-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--topic-bg); color: var(--topic-ink); }
 .step-label { display: block; color: var(--accent-ink); font-size: 0.8125rem; font-weight: 700; }

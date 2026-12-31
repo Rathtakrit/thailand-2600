@@ -81,18 +81,6 @@ export default async function Home() {
       )}
 
       <section className="wrap how" id="how" aria-labelledby="how-heading">
-        <div className="how-heading">
-          <h2 id="how-heading">{t.howTitle}</h2>
-          <p>{t.critTitle}</p>
-        </div>
-        <ul className="crit" role="list">
-          {CRITERIA.map((c, i) => (
-            <li key={c.k}>
-              <h3><span aria-hidden="true">{i + 1}</span>{lang === "th" ? c.th : c.en}</h3>
-              <p className="muted">{lang === "th" ? thaiQuestion(c.dth) : c.den}</p>
-            </li>
-          ))}
-        </ul>
         <ol className="steps" role="list">
           {[
             [t.s1t, "city", "M12 3 L22 20 H2 Z M12 10 V14 M12 17 V17.5"],
@@ -105,6 +93,18 @@ export default async function Home() {
             </li>
           ))}
         </ol>
+        <div className="how-heading">
+          <h2 id="how-heading">{t.howTitle}</h2>
+          <p>{t.critTitle}</p>
+        </div>
+        <ul className="crit" role="list">
+          {CRITERIA.map((c, i) => (
+            <li key={c.k}>
+              <h3><span aria-hidden="true">{i + 1}</span>{lang === "th" ? c.th : c.en}</h3>
+              <p className="muted">{lang === "th" ? thaiQuestion(c.dth) : c.den}</p>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );
