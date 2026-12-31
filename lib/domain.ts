@@ -1,4 +1,6 @@
 export type Lang = "en" | "th";
+/** Reads the language cookie. Thai unless the visitor has picked English. */
+export const toLang = (value: unknown): Lang => (value === "en" ? "en" : "th");
 export type CritKey = "impact" | "feasible" | "equity" | "sustain" | "evidence" | "hope";
 
 /** [key, English, Thai] */

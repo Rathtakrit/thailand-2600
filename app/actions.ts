@@ -12,7 +12,7 @@ import { getDb, schema } from "@/lib/db";
 import { withPersonLock } from "@/lib/db/lock";
 import { deleteUnusedUploads, deleteUploads } from "@/lib/files";
 import { pruneOldAiCalls, runJudge, takeAiTurn } from "@/lib/judge";
-import { isForeign } from "@/lib/domain";
+import { isForeign, toLang } from "@/lib/domain";
 import { formText as text } from "@/lib/form-text";
 import { isModerator, removeVisual } from "@/lib/moderation";
 import { safeNext } from "@/lib/next-path";
@@ -58,7 +58,7 @@ async function actionPath(form: FormData) {
 }
 
 export async function setLang(form: FormData) {
-  (await cookies()).set("lang", form.get("lang") === "th" ? "th" : "en", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  (await cookies()).set("lang", toLang(form.get("lang")), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   refresh();
 }
 
@@ -196,7 +196,7 @@ export async function saveReview(form: FormData) {
 export async function translate(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
   const kind = String(form.get("kind")), id = text(form, "id", 40), problemId = text(form, "problemId", 40);
-  const lang = (await cookies()).get("lang")?.value === "th" ? "th" : "en";
+  const lang = toLang((await cookies()).get("lang")?.value);
   const db = await getDb();
   const [done] = await db.select({ kind: translations.kind }).from(translations).where(and(eq(translations.kind, kind), eq(translations.refId, id), eq(translations.lang, lang)));
   if (done || !aiEnabled()) return refresh();

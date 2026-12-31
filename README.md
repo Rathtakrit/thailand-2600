@@ -20,7 +20,7 @@
 - **Pitch a solution.** Add a picture, drawing, or 3D model. Browse illustrated pitches in the Solutions gallery.
 - **Review an idea.** Leave a comment, like a pitch, or score it across six criteria. When an AI review is available, it counts as three votes and each person’s review counts as one.
 
-The interface is available in Thai and English. You can switch languages in the header.
+The site opens in Thai. You can switch to English in the header.
 
 ## Run locally
 
