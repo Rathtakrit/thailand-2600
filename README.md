@@ -66,7 +66,7 @@ The judge and translator default to `AI_BASE_URL=https://api.deepseek.com` and `
 The local database applies updates automatically. To use a separate PostgreSQL database, set `DATABASE_URL`. After editing the [schema](lib/db/schema.ts), run `npm run db:generate` and review the new SQL in [drizzle/](drizzle/).
 
 > [!IMPORTANT]
-> Online previews and the live site share a database and uploads. Get the owners’ approval before running `npm run db:migrate` against the shared database. The command applies pending changes to the database selected by `DATABASE_URL` in your shell.
+> Online previews and the live site have separate databases. Get the owners’ approval before running `npm run db:migrate` against either one. The command applies pending changes to the database selected by `DATABASE_URL` in your shell.
 
 ## Project guide
 
