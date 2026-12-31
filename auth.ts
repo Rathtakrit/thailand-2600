@@ -48,6 +48,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           .returning({ id: schema.users.id });
         token.uid = saved.id;
       }
+      // We never use the person's email, so keep it out of their sign-in cookie.
+      delete token.email;
       return token;
     },
     session({ session, token }) {
