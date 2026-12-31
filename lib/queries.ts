@@ -21,7 +21,8 @@ const clampedJsonScore = (col: ReturnType<typeof sql>, key: CritKey) =>
 const clampedJsonTotal = (col: ReturnType<typeof sql>) =>
   sql`(${clampedJsonScore(col, "impact")} + ${clampedJsonScore(col, "feasible")} + ${clampedJsonScore(col, "equity")} + ${clampedJsonScore(col, "sustain")} + ${clampedJsonScore(col, "evidence")} + ${clampedJsonScore(col, "hope")})`;
 
-export const currentBeYear = () => new Date().getFullYear() + 543;
+/** The Buddhist Era year in Thailand; the server itself runs on UTC. */
+export const currentBeYear = () => Number(new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Asia/Bangkok" }).format()) + 543;
 
 const listProblemsSql = unstable_cache(
   async (regions: string[], cat: string, sort: string) => {

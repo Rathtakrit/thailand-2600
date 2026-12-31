@@ -47,6 +47,10 @@ test("judgePitch throws when the verdict is cut off", async () => {
   await assert.rejects(judgePitch(input, reply("", "length")), /Verdict was cut off before it finished/);
 });
 
+test("judgePitch throws when the reply has no scores", async () => {
+  for (const content of ["{}", "null", '{"scores":{}}']) await assert.rejects(judgePitch(input, reply(content)), /without scores/);
+});
+
 test("judgePitch throws on invalid JSON", async () => {
   await assert.rejects(judgePitch(input, reply("not JSON")), SyntaxError);
 });

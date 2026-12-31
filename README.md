@@ -82,6 +82,6 @@ The local database applies updates automatically. To use a separate PostgreSQL d
 
 Run `npm run check` before submitting a change. It checks code style and types, runs the tests, and builds the site.
 
-Cloudflare builds a preview for each branch pushed to GitHub. Open **Workers Builds** on the pull request to find its test link. Access requires an approved email address. Merging into `main` updates the [live site](https://thailand2600.rathtakrit.com).
+Cloudflare builds a preview for each branch pushed to GitHub. Open **Workers Builds** on the pull request to find its test link. Access requires an approved email address. Merging into `main` updates the [live site](https://thailand2600.com).
 
 See [AGENTS.md](AGENTS.md) for the team’s working agreements and [GitHub Issues](https://github.com/Rathtakrit/thailand-2600/issues) for current work.

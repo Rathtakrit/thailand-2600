@@ -64,6 +64,7 @@ export async function judgePitch(input: { problemTitle: string; problemBody: str
   if (choice.finish_reason === "length") throw new Error("Verdict was cut off before it finished");
 
   const raw = parseJson(choice.message.content) as Partial<Verdict>;
+  if (!CRIT_KEYS.some((k) => Number.isFinite(parseFloat(String(raw?.scores?.[k]))))) throw new Error("Verdict came back without scores");
   const short = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
   const verdict = { scores: {}, notes: {}, objection: short(raw.objection, 700), improve: short(raw.improve, 500), vision: short(raw.vision, 500), model: res.model } as Verdict;
   for (const k of CRIT_KEYS) {
