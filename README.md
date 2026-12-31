@@ -52,7 +52,9 @@ For a hosted site, replace `http://localhost:3000` with the site address. A call
 
 ### AI reviews and translation
 
-Set `TOKENME_API_KEY` to enable automatic reviews of new pitches and on-demand translation. Without it, translation links stay hidden and new pitches receive no AI score.
+Set `AI_API_KEY` to your DeepSeek API key to enable automatic reviews of new pitches and on-demand translation. Without it, translation links stay hidden and new pitches receive no AI score.
+
+The judge and translator default to `AI_BASE_URL=https://api.deepseek.com` and `AI_MODEL=deepseek-flash`. Override these only for a trusted OpenAI-compatible service that supports JSON output.
 
 | Setting | Default per person in 24 hours |
 | --- | --- |
