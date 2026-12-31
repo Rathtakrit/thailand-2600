@@ -12,10 +12,15 @@ export const MAX_ACCESSOR_BYTES = 64 * 1024 * 1024;
 const COMPONENT_BYTES = new Map<unknown, number>([[5120, 1], [5121, 1], [5122, 2], [5123, 2], [5125, 4], [5126, 4]]);
 const TYPE_SIZES = new Map<unknown, number>([["SCALAR", 1], ["VEC2", 2], ["VEC3", 3], ["VEC4", 4], ["MAT2", 4], ["MAT3", 9], ["MAT4", 16]]);
 
+// The glTF extensions the viewer draws with. Others can hold free-form data: KHR_xmp_json_ld (creator, GPS),
+// VRM (author, contact), EXT_structural_metadata.
+const KEEP_GLTF_EXTENSION = /^(?:KHR|EXT)_(?:draco|lights|materials|mesh|meshopt|texture)_/;
+
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JFIF_SIG = [0x4a, 0x46, 0x49, 0x46, 0x00];
 const KEEP_PNG = new Set(["IHDR", "PLTE", "tRNS", "sRGB", "gAMA", "cHRM", "IDAT", "IEND"]);
 const KEEP_WEBP = new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF"]);
+const KEEP_WEBP_FRAME = new Set(["ALPH", "VP8 ", "VP8L"]);
 const KEEP_JPEG = new Set([0xdb, 0xc4, 0xdd, 0xcc]);
 const SOF_MARKERS = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
 const SAFE_BUFFER_DATA_URI = /^data:application\/(?:octet-stream|gltf-buffer);base64,([A-Za-z0-9+/=]*)$/;
@@ -195,6 +200,27 @@ function sanitizePng(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
   return null;
 }
 
+/** Keeps only the picture itself in one animation frame (ANMF), which can carry its own EXIF and XMP chunks. */
+function sanitizeWebpFrame(frame: Uint8Array): Uint8Array | null {
+  const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+  const parts = [frame.subarray(0, 16)];
+  let pos = 16;
+  let hasImage = false;
+  while (pos < frame.byteLength) {
+    if (pos + 8 > frame.byteLength) return null;
+    const type = ascii4(frame, pos);
+    const size = view.getUint32(pos + 4, true);
+    const end = pos + 8 + size;
+    if (end > frame.byteLength) return null;
+    if (KEEP_WEBP_FRAME.has(type)) {
+      parts.push(frame.subarray(pos, end), new Uint8Array(size & 1));
+      if (type !== "ALPH") hasImage = true;
+    }
+    pos = end + (size & 1);
+  }
+  return hasImage ? concatBytes(parts) : null;
+}
+
 function sanitizeWebp(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
   if (bytes.byteLength < 20 || ascii4(bytes, 0) !== "RIFF" || ascii4(bytes, 8) !== "WEBP") return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -219,7 +245,7 @@ function sanitizeWebp(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
     if (KEEP_WEBP.has(type)) {
       const payload = bytes.subarray(dataStart, dataEnd);
       const outLen = 8 + size + (size & 1);
-      const chunk = new Uint8Array(outLen);
+      let chunk: Uint8Array = new Uint8Array(outLen);
       chunk.set(bytes.subarray(pos, pos + 8), 0);
       chunk.set(payload, 8);
 
@@ -254,6 +280,11 @@ function sanitizeWebp(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
         const w = 1 + (payload[6] | (payload[7] << 8) | (payload[8] << 16));
         const h = 1 + (payload[9] | (payload[10] << 8) | (payload[11] << 16));
         if (!validDims(w, h, image)) return null;
+        const frame = sanitizeWebpFrame(payload);
+        if (!frame) return null;
+        // The rebuilt frame always has an even length, so it needs no padding.
+        chunk = concatBytes([bytes.subarray(pos, pos + 8), frame]);
+        new DataView(chunk.buffer).setUint32(4, frame.byteLength, true);
         hasImage = true;
         dimsOk = true;
       }
@@ -293,16 +324,56 @@ function encodeBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function stripExtras(value: unknown): void {
+/** Removes extras, extensions the viewer does not draw with, and names, from every object in the document. */
+function stripGltfMetadata(value: unknown, index?: number): void {
   if (Array.isArray(value)) {
-    for (const item of value) stripExtras(item);
+    value.forEach((item, i) => stripGltfMetadata(item, i));
     return;
   }
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    delete record.extras;
-    for (const v of Object.values(record)) stripExtras(v);
+  if (!isPlainObject(value)) return;
+  delete value.extras;
+  if (typeof value.name === "string") {
+    // three.js finds animated nodes and material variants by name, so list items get a neutral unique one.
+    if (index === undefined) delete value.name;
+    else value.name = `item_${index}`;
   }
+  if (isPlainObject(value.extensions)) {
+    for (const key of Object.keys(value.extensions)) {
+      if (!KEEP_GLTF_EXTENSION.test(key)) delete value.extensions[key];
+    }
+  }
+  for (const v of Object.values(value)) stripGltfMetadata(v);
+}
+
+function collectBufferViews(value: unknown, used: Set<unknown>): void {
+  if (Array.isArray(value)) {
+    for (const item of value) collectBufferViews(item, used);
+  } else if (isPlainObject(value)) {
+    if (value.bufferView !== undefined) used.add(value.bufferView);
+    for (const v of Object.values(value)) collectBufferViews(v, used);
+  }
+}
+
+/** Blanks the binary data that nothing in the document points to. Offsets stay the same. */
+function blankUnusedBinary(doc: Record<string, unknown>, bin: Uint8Array): Uint8Array {
+  const used = new Set<unknown>();
+  collectBufferViews(doc, used);
+  const kept = new Uint8Array(bin.byteLength);
+  const views: unknown[] = Array.isArray(doc.bufferViews) ? doc.bufferViews : [];
+  views.forEach((view, i) => {
+    if (!used.has(i) || !isPlainObject(view)) return;
+    // Meshopt compression keeps a second range, for the packed data, inside the view's extension.
+    const ranges = [view, ...(isPlainObject(view.extensions) ? Object.values(view.extensions) : [])];
+    for (const range of ranges) {
+      if (!isPlainObject(range) || (range.buffer ?? 0) !== 0) continue;
+      const start = range.byteOffset ?? 0;
+      const length = range.byteLength;
+      if (typeof start !== "number" || typeof length !== "number") continue;
+      if (start < 0 || length < 0 || start >= bin.byteLength) continue;
+      kept.set(bin.subarray(start, start + length), start);
+    }
+  });
+  return kept;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -340,9 +411,15 @@ function sanitizeGlb(bytes: Uint8Array): Uint8Array | null {
     bin = bytes.slice(binHeaderPos + 8, binHeaderPos + 8 + binLen);
   }
 
-  stripExtras(doc);
-  delete doc.asset.generator;
-  delete doc.asset.copyright;
+  stripGltfMetadata(doc);
+  doc.asset = { version: doc.asset.version };
+  for (const key of ["extensionsUsed", "extensionsRequired"]) {
+    const names = doc[key];
+    if (!Array.isArray(names)) continue;
+    const kept = names.filter((name) => typeof name === "string" && KEEP_GLTF_EXTENSION.test(name));
+    if (kept.length) doc[key] = kept;
+    else delete doc[key];
+  }
 
   if (doc.buffers !== undefined) {
     if (!Array.isArray(doc.buffers)) return null;
@@ -442,6 +519,8 @@ function sanitizeGlb(bytes: Uint8Array): Uint8Array | null {
       if (modelPixels > MAX_MODEL_PIXELS) return null;
     }
   }
+
+  if (bin) bin = blankUnusedBinary(doc, bin);
 
   const jsonBytes = new TextEncoder().encode(JSON.stringify(doc));
   const jsonPad = (4 - (jsonBytes.byteLength % 4)) % 4;

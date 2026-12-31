@@ -216,6 +216,31 @@ test("sanitizeUpload strips EXIF/XMP/ICCP chunks and VP8X flags from WebP", () =
   assert.ok(sanitizeUpload(res.bytes));
 });
 
+test("sanitizeUpload strips metadata hidden inside animated WebP frames", () => {
+  const vp8x = new Uint8Array([0x02, 0, 0, 0, 15, 0, 0, 15, 0, 0]);
+  const vp8l = webpChunk("VP8L", new Uint8Array([0x2f, 0x0f, 0xc0, 0x03, 0x00, 0x00, 0x07]));
+  const vp8 = webpChunk("VP8 ", new Uint8Array([0, 0, 0, 0x9d, 0x01, 0x2a, 16, 0, 16, 0]));
+  const alpha = webpChunk("ALPH", new Uint8Array([0, 1, 2]));
+  const frameHeader = new Uint8Array([0, 0, 0, 0, 0, 0, 15, 0, 0, 15, 0, 0, 100, 0, 0, 0]);
+  const animated = (...frames: Uint8Array[][]) => makeWebp([
+    webpChunk("VP8X", vp8x),
+    webpChunk("ANIM", new Uint8Array(6)),
+    ...frames.map((parts) => webpChunk("ANMF", concat(frameHeader, ...parts))),
+  ]);
+
+  const res = sanitizeUpload(animated(
+    [webpChunk("JUNK", ascii("FRAME_JUNK!")), vp8l, webpChunk("EXIF", ascii("FRAME_GPS"))],
+    [alpha, vp8, webpChunk("XMP ", ascii("FRAME_CREATOR"))],
+  ));
+  assert.ok(res);
+  // Same bytes as a file that never had the metadata, so every size field is right too.
+  assert.deepEqual(res.bytes, animated([vp8l], [alpha, vp8]));
+  assert.deepEqual(sanitizeUpload(res.bytes)?.bytes, res.bytes);
+
+  assert.equal(sanitizeUpload(animated([webpChunk("EXIF", ascii("FRAME_GPS"))])), null, "frame without a picture");
+  assert.equal(sanitizeUpload(animated([vp8l, concat(ascii("EXIF"), u32le(9999))])), null, "chunk longer than its frame");
+});
+
 test("sanitizeUpload accepts real sample GLB models and strips asset.generator", () => {
   for (const name of ["busstop.glb", "farm.glb", "shore.glb"]) {
     const raw = new Uint8Array(readFileSync(path.join(process.cwd(), "public", "samples", name)));
@@ -227,6 +252,11 @@ test("sanitizeUpload accepts real sample GLB models and strips asset.generator",
     assert.equal(parsed.totalLen, res.bytes.byteLength);
     assert.equal(parsed.doc.asset.generator, undefined);
     assert.equal(parsed.doc.asset.copyright, undefined);
+    const before = readGlb(raw);
+    for (const key of ["nodes", "meshes", "materials", "accessors", "bufferViews"]) {
+      assert.deepEqual(parsed.doc[key], before.doc[key], `${name} ${key} should be unchanged`);
+    }
+    assert.deepEqual(parsed.bin, before.bin, `${name} vertex data should be unchanged`);
   }
 });
 
@@ -266,6 +296,55 @@ test("sanitizeUpload strips GLB extras, generator, copyright, extra chunks, and 
   const cleanedUriBytes = new Uint8Array(Buffer.from(cleanedUriB64, "base64"));
   assert.equal(containsAscii(cleanedUriBytes, "DataUri"), false);
   assert.equal(containsAscii(cleanedUriBytes, "Author"), false);
+});
+
+test("sanitizeUpload strips GLB metadata extensions, names and unknown asset fields", () => {
+  const xmp = { KHR_xmp_json_ld: { packet: 0 } };
+  const res = sanitizeUpload(makeGlb({
+    asset: { version: "2.0", author: "SECRET_ASSET", extensions: xmp },
+    extensionsUsed: ["KHR_xmp_json_ld", "KHR_materials_unlit", "KHR_materials_variants", "VRM"],
+    extensionsRequired: ["KHR_xmp_json_ld"],
+    extensions: {
+      KHR_xmp_json_ld: { packets: [{ "dc:creator": "SECRET_CREATOR", "exif:GPSLatitude": "SECRET_GPS" }] },
+      KHR_materials_variants: { variants: [{ name: "SECRET_VARIANT_A" }, { name: "SECRET_VARIANT_B" }] },
+      VRM: { meta: { author: "SECRET_AUTHOR" } },
+    },
+    scenes: [{ name: "SECRET_SCENE", nodes: [0, 1] }],
+    nodes: [{ name: "SECRET_NODE", mesh: 0, extensions: xmp }, { name: "SECRET_NODE" }],
+    meshes: [{ name: "SECRET_MESH", primitives: [{ attributes: {}, material: 0 }], extensions: xmp }],
+    materials: [{ name: "SECRET_MATERIAL", extensions: { KHR_materials_unlit: {}, ...xmp } }],
+  }));
+  assert.ok(res);
+  assert.equal(containsAscii(res.bytes, "SECRET"), false);
+  assert.equal(containsAscii(res.bytes, "xmp"), false);
+
+  const { doc } = readGlb(res.bytes);
+  assert.deepEqual(doc.asset, { version: "2.0" });
+  assert.deepEqual(doc.extensionsUsed, ["KHR_materials_unlit", "KHR_materials_variants"]);
+  assert.equal(doc.extensionsRequired, undefined);
+  assert.deepEqual(doc.materials[0].extensions, { KHR_materials_unlit: {} });
+  assert.equal(doc.nodes[0].mesh, 0);
+  // The viewer looks these up by name, so they must stay named and different from each other.
+  assert.notEqual(doc.nodes[0].name, doc.nodes[1].name);
+  const [a, b] = doc.extensions.KHR_materials_variants.variants;
+  assert.ok(a.name && b.name && a.name !== b.name);
+});
+
+test("sanitizeUpload blanks GLB binary data that nothing uses and keeps the rest in place", () => {
+  const bin = ascii("GAP_VERTEX_DATA!UNUSED_VIEWSPACKED_MESH_TAIL");
+  const res = sanitizeUpload(makeGlb({
+    asset: { version: "2.0" },
+    buffers: [{ byteLength: bin.byteLength }, { byteLength: 12 }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 4, byteLength: 12 },
+      { buffer: 0, byteOffset: 16, byteLength: 12 },
+      { buffer: 1, byteLength: 12, extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: 28, byteLength: 12 } } },
+    ],
+    accessors: [0, 2].map((bufferView) => ({ bufferView, componentType: 5126, type: "VEC3", count: 1 })),
+  }, bin));
+  assert.ok(res);
+  const text = new TextDecoder().decode(readGlb(res.bytes).bin!);
+  assert.equal(text, "\0".repeat(4) + "VERTEX_DATA!" + "\0".repeat(12) + "PACKED_MESH_" + "\0".repeat(4));
 });
 
 test("sanitizeUpload rejects unsafe GLB URIs, dimension bombs, corrupt headers, and fake magic bytes", () => {
