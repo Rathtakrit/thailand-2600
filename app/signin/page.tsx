@@ -1,10 +1,17 @@
+import type { Metadata } from "next";
+import { dict } from "@/lib/content";
 import { redirect } from "next/navigation";
 import { signInWith } from "@/app/actions";
 import { hasDevSignIn, hasGoogle, hasLine } from "@/auth";
 import Ticket from "@/components/Ticket";
 import { currentBeYear } from "@/lib/queries";
-import { getContext } from "@/lib/session";
+import { getContext, getLang } from "@/lib/session";
 import { safeNext } from "@/lib/next-path";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = dict(await getLang());
+  return { title: t.signIn, robots: { index: false } };
+}
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ stale, next }, { t, userId }] = await Promise.all([searchParams, getContext()]);

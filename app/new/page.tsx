@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createProblem } from "@/app/actions";
 import SubmitButton from "@/components/SubmitButton";
 import TopicIcon from "@/components/TopicIcon";
-import { CATS, label, REGIONS } from "@/lib/content";
-import { getContext } from "@/lib/session";
+import { dict, CATS, label, REGIONS } from "@/lib/content";
+import { getContext, getLang } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = dict(await getLang());
+  return { title: t.propose, robots: { index: false } };
+}
 
 export default async function NewProblem() {
   const { lang, t, userId } = await getContext();

@@ -211,7 +211,18 @@ export function topPitches(limit = 3) {
   return topPitchesCached(limit);
 }
 
-export async function getPublicProblemHeader(id: string, lang: Lang) {
+/** Every problem's id and date for the sitemap, newest first. One sitemap file holds at most 50,000 addresses. */
+export const listProblemDates = unstable_cache(
+  async () => {
+    const db = await getDb();
+    return db.select({ id: problems.id, createdAt: problems.createdAt }).from(problems).orderBy(desc(problems.createdAt)).limit(40_000);
+  },
+  ["problem-dates"],
+  { tags: ["problems"], revalidate: CACHE_REVALIDATE },
+);
+
+/** Shared by a problem's page and its search and link-preview text, so one request reads it once. */
+export const getPublicProblemHeader = cache(async (id: string, lang: Lang) => {
   if (!SAFE_ID.test(id)) return null;
   const res = await unstable_cache(
     async () => {
@@ -235,7 +246,7 @@ export async function getPublicProblemHeader(id: string, lang: Lang) {
   )();
   if (!res) return null;
   return { ...res, problem: { ...res.problem, createdAt: new Date(res.problem.createdAt) } };
-}
+});
 
 /** Per-user vote, like, report, and review state for one problem in a single SQL roundtrip. */
 export const getUserProblemState = cache(async (problemId: string, userId: string | null) => {

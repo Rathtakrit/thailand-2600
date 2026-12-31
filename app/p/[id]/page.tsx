@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { addComment, askJudge, removePost, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
@@ -76,6 +77,16 @@ function TrControl({ kind, id, problemId, foreign, translated, showOrig, newest,
       <button className="link small" type="submit">{t.trTo}</button>
     </form>
   );
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { lang, t }] = await Promise.all([params, getContext()]);
+  const data = await getPublicProblemHeader(id, lang);
+  if (!data) return { title: t.notFound, robots: { index: false } };
+  const { title, body } = data.problem;
+  const flat = body.replace(/\s+/g, " ").trim();
+  const description = flat.length > 160 ? `${flat.slice(0, 159)}…` : flat;
+  return { title, description, openGraph: { type: "article", siteName: "Thailand 2600", url: "./", title, description } };
 }
 
 export default async function ProblemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
