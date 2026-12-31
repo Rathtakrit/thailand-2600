@@ -6,7 +6,7 @@
 - **Builds (Cloudflare Workers Builds):**
   - `main` runs `npx opennextjs-cloudflare build` + `deploy` to update the live site.
   - Other branches ("Branch previews") run `build` + `upload` to `https://<branch>-thailand-2600.rathtakrit.workers.dev`. Chosen over Cloudflare's `previews` block because `upload` reuses the live Worker's secrets and bindings instead of duplicating them in [wrangler.jsonc](../wrangler.jsonc).
-- **Access gate:** Cloudflare Access protects the live site and all preview links with an allow-list of two emails (stored only in the Cloudflare dashboard), a one-time email code, and a 24-hour session.
+- **Access gate:** The live site is public. Cloudflare Access protects only the preview links, with an allow-list of two emails (stored only in the Cloudflare dashboard), a one-time email code, and a 24-hour session.
 - **Database:** Supabase Postgres in Tokyo (`ap-northeast-1`), schema in [drizzle/](../drizzle/).
   - On Cloudflare (`STORAGE=r2`), [lib/db/index.ts](../lib/db/index.ts) connects via Hyperdrive (`HYPERDRIVE`, session pooler, caching off, free up to 100,000 queries/day) so connections stay warm near Tokyo and new posts/likes show immediately.
   - `DATABASE_URL` (transaction pooler) is the fallback and is used by `npm run dev` and `npm run db:migrate`.
@@ -18,8 +18,8 @@
   - [next.config.ts](../next.config.ts) excludes `@electric-sql/pglite` and aliases `@/lib/db/local` to [lib/db/local-stub.ts](../lib/db/local-stub.ts) on Cloudflare builds to stay well under the 3 MB free-plan compressed Worker limit.
 - **Dashboard secrets:** `DATABASE_URL`, `AUTH_SECRET`, `AI_API_KEY` (DeepSeek), `AUTH_LINE_ID`, `AUTH_LINE_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `MODERATOR_IDS` (shared with branch previews). `/moderate` shows a signed-in person their account id.
 - **Known limits:**
-  - Previews and the live site share one database and upload store; separate them before opening to the public.
+  - Previews and the live site share one database and upload store; anything posted on a preview shows on the public site until they are separated (issue #46).
   - The hosted database starts empty (no auto-seed like local PGlite).
-  - Google/LINE OAuth callbacks are not configured per preview URL.
+  - Google/LINE OAuth callbacks are not configured per preview URL. Each live domain needs `https://<domain>/api/auth/callback/google` and `/line` added in the Google and LINE consoles.
   - Schema changes require `npm run db:migrate` against `DATABASE_URL` (with owner approval) before previews and live stay compatible.
 - **Commands:** `npm run cf:build`, `npm run cf:preview` (local Workers runtime), `npm run cf:deploy`.
