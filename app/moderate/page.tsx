@@ -1,10 +1,17 @@
+import type { Metadata } from "next";
+import { dict } from "@/lib/content";
 import Link from "next/link";
 import { moderateVisual } from "@/app/actions";
 import ModelView from "@/components/ModelView";
 import { fileUrl } from "@/lib/files";
 import { isModerator } from "@/lib/moderation";
 import { listFeedback, listReported } from "@/lib/queries";
-import { fmtDate, getContext } from "@/lib/session";
+import { fmtDate, getContext, getLang } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = dict(await getLang());
+  return { title: t.modHead, robots: { index: false } };
+}
 
 export default async function Moderate() {
   const { lang, t, userId } = await getContext();

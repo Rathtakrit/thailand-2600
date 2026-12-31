@@ -2,16 +2,17 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
 import { dict, type Lang } from "./content";
+import { toLang } from "./domain";
 import { isModerator } from "./moderation";
 
 export const getLang = cache(async (): Promise<Lang> => {
-  return (await cookies()).get("lang")?.value === "th" ? "th" : "en";
+  return toLang((await cookies()).get("lang")?.value);
 });
 
 /** Language, its dictionary and the signed-in user's id (or null), for one request. */
 export const getContext = cache(async () => {
   const jar = await cookies();
-  const lang: Lang = jar.get("lang")?.value === "th" ? "th" : "en";
+  const lang = toLang(jar.get("lang")?.value);
   // Skip NextAuth when no session cookie is present (most public page loads).
   const hasSession = jar.getAll().some((c) => c.name.includes("session-token"));
   let session = null;

@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, notExists, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, notExists, or, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { withPersonLock } from "./db/lock";
 import { EXAMPLE_FILES } from "./sample-files";
@@ -32,6 +32,9 @@ export async function saveUpload(ownerId: string, bytes: Uint8Array): Promise<{ 
 
   const db = await getDb();
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  // Cheap early stop so someone over the limit cannot keep writing to storage; the locked count below decides races.
+  const recent = await db.$count(files, and(eq(files.ownerId, ownerId), gt(files.createdAt, since)));
+  if (recent >= LIMITS.perDay) return { error: "limit" };
   const id = crypto.randomUUID().replace(/-/g, "");
   await getStorage().put(id, clean.bytes, clean.contentType);
   try {

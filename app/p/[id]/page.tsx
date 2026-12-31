@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { addComment, askJudge, removePost, reportVisual, saveReview, toggleLike, toggleVote, translate } from "@/app/actions";
@@ -11,14 +12,13 @@ import ScrollToHash from "@/components/ScrollToHash";
 import Radar from "@/components/Radar";
 import SubmitButton from "@/components/SubmitButton";
 import { aiEnabled } from "@/lib/ai";
-import { CATS, CRITERIA, label, REGIONS, type Dict, type Lang } from "@/lib/content";
+import { CATS, CRITERIA, label, REGIONS, type Dict } from "@/lib/content";
+import { isForeign } from "@/lib/domain";
 import { fileUrl } from "@/lib/files";
 import { getProblemSolutions, getPublicProblemHeader, getUserProblemState } from "@/lib/queries";
 import LoadingState from "@/components/LoadingState";
 import { finalScoreFromSums } from "@/lib/scoring";
 import { fmtDate, getContext } from "@/lib/session";
-
-const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
 
 function Icon({ path }: { path: string }) {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
@@ -77,6 +77,14 @@ function TrControl({ kind, id, problemId, foreign, translated, showOrig, newest,
       <button className="link small" type="submit">{t.trTo}</button>
     </form>
   );
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { lang, t }] = await Promise.all([params, getContext()]);
+  const data = await getPublicProblemHeader(id, lang);
+  if (!data) return { title: t.notFound, robots: { index: false } };
+  const body = data.problem.body.replace(/\s+/g, " ").trim();
+  return { title: data.problem.title, description: body.length > 160 ? `${body.slice(0, 159)}…` : body };
 }
 
 export default async function ProblemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -304,7 +312,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                     ) : <Link className="link small" href={signIn} prefetch={false}>{t.commentSignIn}</Link>}
                   </div>
                 </details>
-                {userId ? (
+                {userId && !isAuthor ? (
                   <details className="review">
                     <summary className="btn"><Icon path="M4 18v-4 M9 18V9 M14 18v-6 M19 18V6" />{mine ? t.adjusted : t.adjust}</summary>
                     <form className="form" action={saveReview} key={JSON.stringify(mine ?? s.ai?.scores ?? null)}>

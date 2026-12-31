@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { sendFeedback } from "@/app/actions";
@@ -5,7 +6,7 @@ import Flutter from "@/components/Flutter";
 import GardenWalk from "@/components/GardenWalk";
 import SubmitButton from "@/components/SubmitButton";
 import { aboutText, CONTACTS } from "@/lib/about";
-import { CRITERIA, type Lang } from "@/lib/content";
+import { dict, CRITERIA, type Lang } from "@/lib/content";
 import { getContext, getLang } from "@/lib/session";
 
 const ContactIcon = ({ kind }: { kind: "cake" | "kiwi" }) =>
@@ -81,6 +82,11 @@ async function FeedbackBox({ searchParams, lang }: { searchParams: Promise<{ fee
       )}
     </details>
   );
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = dict(await getLang());
+  return { title: t.tabAbout, description: t.lede };
 }
 
 export default async function About({ searchParams }: { searchParams: Promise<{ feedback?: string | string[] }> }) {

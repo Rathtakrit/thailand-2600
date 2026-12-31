@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import LoadingState from "@/components/LoadingState";
@@ -7,6 +8,11 @@ import { CATS, dict, label, REGIONS } from "@/lib/content";
 import { problemFilters } from "@/lib/problem-filters";
 import { listProblems } from "@/lib/queries";
 import { getLang } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = dict(await getLang());
+  return { title: t.tabProblems, description: t.lede };
+}
 
 export default function Problems({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (

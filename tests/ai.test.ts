@@ -1,6 +1,6 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { aiEnabled, judgePitch, translateFields } from "../lib/ai.ts";
+import { aiEnabled, hasStrayWords, judgePitch, translateFields } from "../lib/ai.ts";
 import { CRIT_KEYS } from "../lib/scoring.ts";
 
 const envKeys = ["AI_API_KEY", "AI_MODEL", "AI_BASE_URL"] as const;
@@ -86,6 +86,37 @@ test("the request sends the model, JSON format, key, prompts and timeout signal"
   await judgePitch(input, fake);
 });
 
+test("the verdict is asked for in the pitch's language, not the problem's", async () => {
+  const prompt = async (over: Partial<typeof input>) => {
+    let system = "";
+    await judgePitch({ ...input, ...over }, async (url, options) => {
+      system = JSON.parse(String(options?.body)).messages[0].content;
+      return reply()(url, options);
+    });
+    return system;
+  };
+  assert.match(await prompt({ problemTitle: "ปัญหา" }), /in plain English/);
+  assert.match(await prompt({ pitchBody: "ข้อเสนอ" }), /เป็นภาษาไทยทั้งหมด/);
+});
+
+test("hasStrayWords flags foreign words the author did not use", () => {
+  for (const text of ["แพทย์และ步驟การขยาย", "งาน près บ้าน", "กลไก finans"]) assert.equal(hasStrayWords(text, ""), true, text);
+  for (const text of ["ใช้ AI วัด PM2.5 ผ่าน LINE", "ขาย pellet ให้โรงงาน"]) assert.equal(hasStrayWords(text, "Pellet press"), false, text);
+});
+
+test("a Thai verdict with a stray word is asked for again once, and kept if the retry fails", async () => {
+  const thai = { ...input, pitchBody: "ข้อเสนอ" };
+  const withVision = (vision: string) => JSON.stringify({ ...verdict, notes: {}, objection: "", improve: "", vision });
+  const run = async (second: typeof fetch) => {
+    let calls = 0;
+    const result = await judgePitch(thai, (url, options) => (++calls === 1 ? reply(withVision("งาน près บ้าน")) : second)(url, options));
+    assert.equal(calls, 2);
+    return result.status === "done" && result.verdict.vision;
+  };
+  assert.equal(await run(reply(withVision("งานใกล้บ้าน"))), "งานใกล้บ้าน");
+  assert.equal(await run(reply("", "stop", 500)), "งาน près บ้าน");
+});
+
 test("translation uses the configured AI base URL and model", async () => {
   process.env.AI_BASE_URL = "https://example.test/v1";
   process.env.AI_MODEL = "custom-model";
@@ -105,6 +136,11 @@ test("translateFields keeps input keys and uses originals for empty or missing v
   const fields = { title: "Original title", body: "Original body", vision: "Original vision" };
   const result = await translateFields(fields, "en", reply(JSON.stringify({ title: "Translated title", body: "  ", extra: "Not requested" })));
   assert.deepEqual(result, { title: "Translated title", body: fields.body, vision: fields.vision });
+});
+
+test("a translation cannot be far longer than the original", async () => {
+  const result = await translateFields({ title: "Short" }, "th", reply(JSON.stringify({ title: "x".repeat(10_000) })));
+  assert.equal(result?.title.length, 220);
 });
 
 test("translateFields returns null for content_filter", async () => {

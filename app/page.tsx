@@ -7,8 +7,19 @@ import TopicIcon from "@/components/TopicIcon";
 import { CRITERIA, dict } from "@/lib/content";
 import { currentBeYear, homeStats, topPitches } from "@/lib/queries";
 import { getLang } from "@/lib/session";
+import { SITE_URL } from "@/lib/site";
 
 const thaiDigits = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
+
+// Keep Thai compounds together where browsers split them into shorter words.
+function thaiQuestion(text: string) {
+  return text.split(/(แค่ไหน|หน่วยงาน|รายได้น้อย|ผู้สูงอายุ|มองข้าม|ความเป็นไปได้|ใหม่ ๆ|งบประมาณ|ประเทศไทย|ประโยชน์|ตัวอย่าง|โครงการนำร่อง)/).map(
+    (part, i) => i % 2 ? <span key={i}>{part}</span> : part
+  );
+}
+
+// Tells Google which name to show above the address in search results.
+const SITE_NAME = JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", name: "Thailand 2600", alternateName: ["ประเทศไทย 2600", "thailand2600.com"], url: `${SITE_URL}/` });
 
 export default async function Home() {
   const [lang, stats, pitches] = await Promise.all([getLang(), homeStats(), topPitches()]);
@@ -17,6 +28,7 @@ export default async function Home() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_NAME }} />
       <section className="intro">
         <Room year={beYear} label={t.roomAlt} tvLabel={t.tvLabel} />
         <p className="introhook">{t.introHook.replace("{year}", String(beYear))}</p>
@@ -69,7 +81,6 @@ export default async function Home() {
       )}
 
       <section className="wrap how" id="how" aria-labelledby="how-heading">
-        <h2 id="how-heading">{t.howTitle}</h2>
         <ol className="steps" role="list">
           {[
             [t.s1t, "city", "M12 3 L22 20 H2 Z M12 10 V14 M12 17 V17.5"],
@@ -77,22 +88,23 @@ export default async function Home() {
             [t.s3t, "econ", "M12 3 V21 M5 7 H19 M5 7 L2 14 A3 3 0 0 0 8 14 Z M19 7 L16 14 A3 3 0 0 0 22 14 Z"],
           ].map(([title, color, path], i) => (
             <li key={title} className={`topic-${color}`}>
-              <span className="step-icon" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg></span>
+              <span className="step-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg></span>
               <div><span className="step-label">{t.howStep.replace("{n}", String(i + 1))}</span><b>{title}</b></div>
             </li>
           ))}
         </ol>
-        <div className="how-criteria">
-          <h3>{t.critTitle}</h3>
-          <div className="crit">
-            {CRITERIA.map((c) => (
-              <details key={c.en}>
-                <summary>{lang === "th" ? c.th : c.en}</summary>
-                <p className="muted">{lang === "th" ? c.dth : c.den}</p>
-              </details>
-            ))}
-          </div>
+        <div className="how-heading">
+          <h2 id="how-heading">{t.howTitle}</h2>
+          <p>{t.critTitle}</p>
         </div>
+        <ul className="crit" role="list">
+          {CRITERIA.map((c, i) => (
+            <li key={c.k}>
+              <h3><span aria-hidden="true">{i + 1}</span>{lang === "th" ? c.th : c.en}</h3>
+              <p className="muted">{lang === "th" ? thaiQuestion(c.dth) : c.den}</p>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );

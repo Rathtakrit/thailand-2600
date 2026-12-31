@@ -12,6 +12,7 @@ import { getDb, schema } from "@/lib/db";
 import { withPersonLock } from "@/lib/db/lock";
 import { deleteUnusedUploads, deleteUploads } from "@/lib/files";
 import { pruneOldAiCalls, runJudge, takeAiTurn } from "@/lib/judge";
+import { isForeign, toLang } from "@/lib/domain";
 import { formText as text } from "@/lib/form-text";
 import { isModerator, removeVisual } from "@/lib/moderation";
 import { safeNext } from "@/lib/next-path";
@@ -57,7 +58,7 @@ async function actionPath(form: FormData) {
 }
 
 export async function setLang(form: FormData) {
-  (await cookies()).set("lang", form.get("lang") === "th" ? "th" : "en", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  (await cookies()).set("lang", toLang(form.get("lang")), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   refresh();
 }
 
@@ -165,7 +166,7 @@ export async function askJudge(form: FormData) {
   refresh();
 }
 
-/** Saves this person's own six scores for a solution (one vote beside the AI judge). */
+/** Saves this person's own six scores for someone else's solution (one vote beside the AI judge). */
 export async function saveReview(form: FormData) {
   const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
@@ -173,7 +174,10 @@ export async function saveReview(form: FormData) {
   const db = await getDb();
   const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null }>(sql`
     with u as (select 1 from ${schema.users} where ${schema.users.id} = ${userId}),
-    s as (select ${solutions.problemId} as problem_id from ${solutions} where ${solutions.id} = ${solutionId}),
+    s as (
+      select ${solutions.problemId} as problem_id from ${solutions}
+      where ${solutions.id} = ${solutionId} and ${solutions.authorId} is distinct from ${userId}
+    ),
     ins as (
       insert into ${reviews} (user_id, solution_id, scores)
       select ${userId}, ${solutionId}, ${JSON.stringify(scores)}::jsonb
@@ -194,19 +198,24 @@ export async function saveReview(form: FormData) {
 /** Translates one problem, solution (with its verdict) or comment into the reader's language and saves it for everyone. */
 export async function translate(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
-  const kind = String(form.get("kind")), id = text(form, "id", 40), problemId = text(form, "problemId", 40);
-  const lang = (await cookies()).get("lang")?.value === "th" ? "th" : "en";
+  const kind = String(form.get("kind")), id = text(form, "id", 40);
+  const lang = toLang((await cookies()).get("lang")?.value);
   const db = await getDb();
   const [done] = await db.select({ kind: translations.kind }).from(translations).where(and(eq(translations.kind, kind), eq(translations.refId, id), eq(translations.lang, lang)));
   if (done || !aiEnabled()) return refresh();
 
   const fields: Record<string, string> = {};
+  let problemId = "";
   if (kind === "problem") {
     const [p] = await db.select().from(problems).where(eq(problems.id, id));
-    if (p) Object.assign(fields, { title: p.title, body: p.body });
+    if (p) {
+      problemId = p.id;
+      Object.assign(fields, { title: p.title, body: p.body });
+    }
   } else if (kind === "solution") {
     const [s] = await db.select().from(solutions).where(eq(solutions.id, id));
     if (s) {
+      problemId = s.problemId;
       Object.assign(fields, { title: s.title, body: s.body });
       if (s.ai) {
         for (const k of ["objection", "improve", "vision"] as const) if (s.ai[k]) fields[k] = s.ai[k];
@@ -214,16 +223,22 @@ export async function translate(form: FormData) {
       }
     }
   } else if (kind === "comment") {
-    const [c] = await db.select().from(comments).where(eq(comments.id, id));
-    if (c) fields.body = c.body;
+    const [c] = await db.select({ body: comments.body, problemId: solutions.problemId }).from(comments)
+      .innerJoin(solutions, eq(solutions.id, comments.solutionId)).where(eq(comments.id, id));
+    if (c) {
+      problemId = c.problemId;
+      fields.body = c.body;
+    }
   }
   if (Object.keys(fields).length === 0) return;
+  // A "translation" into the post's own language would replace the original with no way back to it.
+  if (!isForeign((fields.title ?? "") + fields.body, lang)) return refresh();
   if (!(await takeAiTurn(userId, "translate"))) redirect(`/p/${problemId}?limit=1`);
   try {
     const data = await translateFields(fields, lang);
     if (data) {
       await db.insert(translations).values({ kind, refId: id, lang, data }).onConflictDoNothing();
-      if (problemId) updateTag(`problem:${problemId}`);
+      updateTag(`problem:${problemId}`);
     }
   } catch (err) {
     console.error("Translation failed for", kind, id, err);

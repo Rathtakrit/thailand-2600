@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import ModelView from "@/components/ModelView";
 import { dict } from "@/lib/content";
 import { fileUrl } from "@/lib/files";
 import { listVisuals } from "@/lib/queries";
 import { getLang } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = dict(await getLang());
+  return { title: t.visHead, description: t.visLede };
+}
 
 export default async function Visuals() {
   const lang = await getLang();
