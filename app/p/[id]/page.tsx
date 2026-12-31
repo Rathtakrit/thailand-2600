@@ -11,14 +11,13 @@ import ScrollToHash from "@/components/ScrollToHash";
 import Radar from "@/components/Radar";
 import SubmitButton from "@/components/SubmitButton";
 import { aiEnabled } from "@/lib/ai";
-import { CATS, CRITERIA, label, REGIONS, type Dict, type Lang } from "@/lib/content";
+import { CATS, CRITERIA, label, REGIONS, type Dict } from "@/lib/content";
+import { isForeign } from "@/lib/domain";
 import { fileUrl } from "@/lib/files";
 import { getProblemSolutions, getPublicProblemHeader, getUserProblemState } from "@/lib/queries";
 import LoadingState from "@/components/LoadingState";
 import { finalScoreFromSums } from "@/lib/scoring";
 import { fmtDate, getContext } from "@/lib/session";
-
-const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
 
 function Icon({ path }: { path: string }) {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;

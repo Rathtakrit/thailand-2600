@@ -12,6 +12,7 @@ import { getDb, schema } from "@/lib/db";
 import { withPersonLock } from "@/lib/db/lock";
 import { deleteUnusedUploads, deleteUploads } from "@/lib/files";
 import { pruneOldAiCalls, runJudge, takeAiTurn } from "@/lib/judge";
+import { isForeign } from "@/lib/domain";
 import { formText as text } from "@/lib/form-text";
 import { isModerator, removeVisual } from "@/lib/moderation";
 import { safeNext } from "@/lib/next-path";
@@ -218,6 +219,8 @@ export async function translate(form: FormData) {
     if (c) fields.body = c.body;
   }
   if (Object.keys(fields).length === 0) return;
+  // A "translation" into the post's own language would replace the original with no way back to it.
+  if (!isForeign((fields.title ?? "") + fields.body, lang)) return refresh();
   if (!(await takeAiTurn(userId, "translate"))) redirect(`/p/${problemId}?limit=1`);
   try {
     const data = await translateFields(fields, lang);

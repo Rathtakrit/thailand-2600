@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { MAX_IMAGE_SIDE, sanitizeUpload, stripJpegMetadata } from "../lib/sanitize-file.ts";
+import { MAX_ACCESSOR_BYTES, MAX_IMAGE_SIDE, sanitizeUpload, stripJpegMetadata } from "../lib/sanitize-file.ts";
 
 const CRC_TABLE = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {
@@ -282,4 +282,35 @@ test("sanitizeUpload rejects unsafe GLB URIs, dimension bombs, corrupt headers, 
   assert.equal(sanitizeUpload(fakePng), null);
   assert.equal(sanitizeUpload(badVp8), null);
   assert.equal(sanitizeUpload(ascii("not a file")), null);
+});
+
+test("sanitizeUpload rejects GLBs whose accessors claim more data than a real file could hold", () => {
+  const asset = { version: "2.0" };
+  const vec3 = { componentType: 5126, type: "VEC3" };
+  const sparse = { count: 1, indices: { bufferView: 0, componentType: 5123 }, values: { bufferView: 0 } };
+  const model = (accessors: unknown) => sanitizeUpload(makeGlb({ asset, accessors }));
+  const most = Math.floor(MAX_ACCESSOR_BYTES / 12);
+
+  assert.ok(model([{ ...vec3, count: most }]));
+  assert.equal(model([{ ...vec3, count: 500_000_000 }]), null, "no bufferView");
+  assert.equal(model([{ ...vec3, count: 500_000_000, sparse }]), null, "sparse");
+  assert.equal(model([{ ...vec3, count: 500_000_000, bufferView: 0 }]), null, "with bufferView");
+  assert.equal(model([{ ...vec3, count: most }, { ...vec3, count: most }]), null, "total across accessors");
+  // The viewer looks accessors up by index, so an object or a text count would work there too.
+  assert.equal(model({ 0: { ...vec3, count: 500_000_000 } }), null, "object instead of list");
+  assert.equal(model([{ ...vec3, count: "500000000" }]), null, "count as text");
+});
+
+test("sanitizeUpload caps the total texture pixels of a GLB, counting reused image data", () => {
+  const png = makePng({ width: 6000, height: 6000 });
+  const uri = `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
+  const model = (images: unknown[]) => sanitizeUpload(makeGlb({
+    asset: { version: "2.0" },
+    buffers: [{ byteLength: png.byteLength }],
+    bufferViews: [{ buffer: 0, byteLength: png.byteLength }],
+    images,
+  }, png));
+  assert.ok(model([{ bufferView: 0 }, { uri }]));
+  assert.equal(model([{ uri }, { uri }, { uri }]), null);
+  assert.equal(model([{ bufferView: 0 }, { bufferView: 0 }, { bufferView: 0 }]), null);
 });

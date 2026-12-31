@@ -39,3 +39,6 @@ export const label = (list: [string, string, string][], key: string, lang: Lang)
   const row = list.find((r) => r[0] === key);
   return row ? (lang === "th" ? row[2] : row[1]) : key;
 };
+
+/** Whether a post is written in the other language, so the reader can ask for a translation. */
+export const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
