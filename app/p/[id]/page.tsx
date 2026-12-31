@@ -312,7 +312,7 @@ async function Solutions({ problemId, context, ai, showOrig, newest, signIn, dat
                     ) : <Link className="link small" href={signIn} prefetch={false}>{t.commentSignIn}</Link>}
                   </div>
                 </details>
-                {userId ? (
+                {userId && !isAuthor ? (
                   <details className="review">
                     <summary className="btn"><Icon path="M4 18v-4 M9 18V9 M14 18v-6 M19 18V6" />{mine ? t.adjusted : t.adjust}</summary>
                     <form className="form" action={saveReview} key={JSON.stringify(mine ?? s.ai?.scores ?? null)}>

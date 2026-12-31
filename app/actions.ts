@@ -166,7 +166,7 @@ export async function askJudge(form: FormData) {
   refresh();
 }
 
-/** Saves this person's own six scores for a solution (one vote beside the AI judge). */
+/** Saves this person's own six scores for someone else's solution (one vote beside the AI judge). */
 export async function saveReview(form: FormData) {
   const { id: userId, staleRedirect } = await requireSession(() => actionPath(form));
   const solutionId = text(form, "solutionId", 40);
@@ -174,7 +174,10 @@ export async function saveReview(form: FormData) {
   const db = await getDb();
   const [state] = (await db.execute<{ has_user: boolean; problem_id: string | null }>(sql`
     with u as (select 1 from ${schema.users} where ${schema.users.id} = ${userId}),
-    s as (select ${solutions.problemId} as problem_id from ${solutions} where ${solutions.id} = ${solutionId}),
+    s as (
+      select ${solutions.problemId} as problem_id from ${solutions}
+      where ${solutions.id} = ${solutionId} and ${solutions.authorId} is distinct from ${userId}
+    ),
     ins as (
       insert into ${reviews} (user_id, solution_id, scores)
       select ${userId}, ${solutionId}, ${JSON.stringify(scores)}::jsonb

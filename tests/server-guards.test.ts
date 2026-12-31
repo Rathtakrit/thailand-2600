@@ -12,7 +12,7 @@ import * as schema from "../lib/db/schema.ts";
 // Runs the real upload and translate code against an in-memory database, with a fake bucket, session and AI.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const testDb = drizzle(new PGlite(), { schema });
-const fake = { db: testDb, lang: "en", aiCalls: 0 };
+const fake = { db: testDb, lang: "en", userId: "u1", aiCalls: 0 };
 (globalThis as { __guards?: typeof fake }).__guards = fake;
 
 process.env.STORAGE = "r2";
@@ -39,7 +39,7 @@ const stubs: Record<string, string> = {
   "next/headers": js("export const cookies=async()=>({get:()=>({value:globalThis.__guards.lang})});"),
   "next/navigation": js("export const redirect=(url)=>{throw new Error('redirect '+url);};"),
   "next/server": js("export const after=()=>{};"),
-  "@/auth": js("export const auth=async()=>({user:{id:'u1'}});export const signIn=()=>{},signOut=()=>{};"),
+  "@/auth": js("export const auth=async()=>({user:{id:globalThis.__guards.userId}});export const signIn=()=>{},signOut=()=>{};"),
   "@/lib/db": dbStub, "./db": dbStub,
   "@/lib/ai": aiStub, "./ai": aiStub,
 };
@@ -65,7 +65,7 @@ registerHooks({
 });
 
 const { saveUpload } = await import("../lib/files.ts");
-const { translate } = await import("../app/actions.ts");
+const { saveReview, translate } = await import("../app/actions.ts");
 
 test.before(async () => {
   await migrate(testDb, { migrationsFolder: path.join(root, "drizzle") });
@@ -114,4 +114,19 @@ test("translate refuses a post's own language and still translates into the othe
   await ask("pen", "th");
   await ask("pth", "en");
   assert.deepEqual(await saved(), ["pen:th", "pth:en"]);
+});
+
+test("people can score other people's pitches but not their own", async () => {
+  await testDb.insert(schema.solutions).values({ id: "sol1", problemId: "pen", title: "Paint a bus lane", body: "Paint it and enforce it.", authorId: "u1" });
+  const score = async (userId: string) => {
+    fake.userId = userId;
+    const form = new FormData();
+    form.set("solutionId", "sol1");
+    for (const k of ["impact", "feasible", "equity", "sustain", "evidence", "hope"]) form.set(k, "10");
+    await saveReview(form);
+  };
+  await score("u1");
+  assert.deepEqual(await testDb.select().from(schema.reviews), []);
+  await score("u2");
+  assert.deepEqual((await testDb.select().from(schema.reviews)).map((r) => r.userId), ["u2"]);
 });
