@@ -12,6 +12,7 @@ import { getDb, schema } from "@/lib/db";
 import { withPersonLock } from "@/lib/db/lock";
 import { deleteUnusedUploads, deleteUploads } from "@/lib/files";
 import { pruneOldAiCalls, runJudge, takeAiTurn } from "@/lib/judge";
+import { formText as text } from "@/lib/form-text";
 import { isModerator, removeVisual } from "@/lib/moderation";
 import { safeNext } from "@/lib/next-path";
 import { clampScore, CRIT_KEYS, type Scores } from "@/lib/scoring";
@@ -36,7 +37,6 @@ async function requireUser(next: string | (() => Promise<string>) = "/"): Promis
   if (!row) await staleRedirect();
   return id;
 }
-const text = (form: FormData, key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max);
 const newId = (prefix: string) => prefix + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 
 async function actionPath(form: FormData) {

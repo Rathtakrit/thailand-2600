@@ -24,4 +24,4 @@ export const getContext = cache(async () => {
 });
 
 export const fmtDate = (d: Date | string, lang: Lang) =>
-  (d instanceof Date ? d : new Date(d)).toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+  (d instanceof Date ? d : new Date(d)).toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" });
