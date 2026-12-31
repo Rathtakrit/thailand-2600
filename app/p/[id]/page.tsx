@@ -83,10 +83,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const [{ id }, { lang, t }] = await Promise.all([params, getContext()]);
   const data = await getPublicProblemHeader(id, lang);
   if (!data) return { title: t.notFound, robots: { index: false } };
-  const { title, body } = data.problem;
-  const flat = body.replace(/\s+/g, " ").trim();
-  const description = flat.length > 160 ? `${flat.slice(0, 159)}…` : flat;
-  return { title, description, openGraph: { type: "article", siteName: "Thailand 2600", url: "./", title, description } };
+  const body = data.problem.body.replace(/\s+/g, " ").trim();
+  return { title: data.problem.title, description: body.length > 160 ? `${body.slice(0, 159)}…` : body };
 }
 
 export default async function ProblemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
