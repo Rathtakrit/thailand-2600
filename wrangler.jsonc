@@ -48,18 +48,20 @@
     // Enables image optimization (opennext.js.org/cloudflare/howtos/image)
     "binding": "IMAGES"
   },
-  // Public preview addresses for preview deployments and `wrangler dev`.
-  "preview_urls": true,
+  // Previews run on their own Worker (env.preview below), so the live one has no preview addresses.
+  "preview_urls": false,
   // Run the Worker near Supabase in Tokyo when a request hits the database.
   "placement": { "mode": "smart" },
-  // Branch previews (`opennextjs-cloudflare upload -e preview`). Same Worker, so its secrets carry over, but a
-  // separate database, uploads and cache, so nothing done on a preview reaches the live site.
+  // Branch previews (`opennextjs-cloudflare upload -e preview`): a separate Worker with its own secrets, database,
+  // uploads and cache, so nothing done on a preview reaches the live site or its keys.
   // Wrangler does not inherit bindings into an environment, so each one is repeated here.
   "env": {
     "preview": {
-      "name": "thailand-2600",
+      "name": "thailand-2600-preview",
+      "workers_dev": false,
+      "preview_urls": true,
       "vars": { "AUTH_TRUST_HOST": "true", "STORAGE": "r2" },
-      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "thailand-2600" }],
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "thailand-2600-preview" }],
       "r2_buckets": [
         { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "thailand-2600-opennext-cache-preview" },
         { "binding": "UPLOADS", "bucket_name": "thailand-2600-uploads-preview" }

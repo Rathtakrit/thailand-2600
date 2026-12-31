@@ -5,7 +5,7 @@
 - **Domain:** `thailand2600.com`. The older `thailand2600.rathtakrit.com` opens the same site.
 - **Builds (Cloudflare Workers Builds):**
   - `main` runs `npx opennextjs-cloudflare build` + `deploy` to update the live site.
-  - Other branches ("Branch previews") run `build` + `upload -e preview` to `https://<branch>-thailand-2600.rathtakrit.workers.dev`. Chosen over Cloudflare's `previews` block because `upload` reuses the live Worker's secrets and bindings instead of duplicating them. `env.preview` in [wrangler.jsonc](../wrangler.jsonc) swaps in the preview database, uploads and cache. A branch made before that existed must merge `main` first, or its preview build fails.
+  - Other branches run `build` + `upload -e preview` on a second Worker, `thailand-2600-preview`, and open at `https://<branch>-thailand-2600-preview.rathtakrit.workers.dev`. `env.preview` in [wrangler.jsonc](../wrangler.jsonc) sets it up. A branch made before this must merge `main` first, or its preview build fails. Previews used to share the live Worker, until saving a secret there published a preview to everyone (1 January 2027).
 - **Access gate:** The live site is public. Cloudflare Access protects only the preview links, with an allow-list of two emails (stored only in the Cloudflare dashboard), a one-time email code, and a 24-hour session.
 - **Database:** Supabase Postgres in Tokyo (`ap-northeast-1`), schema in [drizzle/](../drizzle/).
   - On Cloudflare (`STORAGE=r2`), [lib/db/index.ts](../lib/db/index.ts) connects via Hyperdrive (`HYPERDRIVE`, session pooler, caching off, free up to 100,000 queries/day) so connections stay warm near Tokyo and new posts/likes show immediately.
@@ -17,11 +17,10 @@
   - Uploads use R2 bucket `thailand-2600-uploads` (`UPLOADS`); Next.js incremental/tag cache uses R2 bucket `thailand-2600-opennext-cache` (`NEXT_INC_CACHE_R2_BUCKET`).
   - Smart Placement (`"placement": { "mode": "smart" }` in [wrangler.jsonc](../wrangler.jsonc)) runs uncached Worker work near Tokyo.
   - [next.config.ts](../next.config.ts) excludes `@electric-sql/pglite` and aliases `@/lib/db/local` to [lib/db/local-stub.ts](../lib/db/local-stub.ts) on Cloudflare builds to stay well under the 3 MB free-plan compressed Worker limit.
-- **Dashboard secrets:** `AUTH_SECRET`, `AI_API_KEY` (DeepSeek), `AUTH_LINE_ID`, `AUTH_LINE_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `MODERATOR_IDS` (shared with branch previews). `/moderate` shows a signed-in person their account id.
-  - **Do not edit secrets in the dashboard while a preview is the newest upload.** Saving there publishes the newest upload to everyone, even when it is a preview with the preview database (this happened on 2027-01-01). Change a secret straight after a `main` build, or redeploy `main` right after the change. To undo it: Worker → Deployments → roll back to the last `main` version.
+- **Dashboard secrets:** `AUTH_SECRET`, `AI_API_KEY` (DeepSeek), `AUTH_LINE_ID`, `AUTH_LINE_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `MODERATOR_IDS`, all on the live Worker `thailand-2600`. The preview Worker has only its own `AUTH_SECRET`. `/moderate` shows a signed-in person their account id.
 - **Known limits:**
   - All previews share one preview database and upload store, so they can see each other's test posts.
   - The hosted database starts empty (no auto-seed like local PGlite).
-  - Google/LINE OAuth callbacks are not configured per preview URL. Each live domain needs `https://<domain>/api/auth/callback/google` and `/line` added in the Google and LINE consoles.
+  - Nobody can sign in on a preview, and the AI judge is off there: the preview Worker has no Google, LINE or AI keys. Each live domain needs `https://<domain>/api/auth/callback/google` and `/line` added in the Google and LINE consoles.
   - Schema changes require `npm run db:migrate` against each database (with owner approval): first with `DATABASE_URL` ending in `/thailand_preview`, then with the live one ending in `/postgres`.
 - **Commands:** `npm run cf:build`, `npm run cf:preview` (local Workers runtime), `npm run cf:deploy`.
