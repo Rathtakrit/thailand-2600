@@ -48,12 +48,14 @@ decide; the AI plans, explains, builds and checks. This file is the one rules fi
   `https://<branch>-thailand-2600.rathtakrit.workers.dev` in about 3 minutes. Merging into `main` updates the live
   site, `https://thailand2600.com`. The exact preview link is in the "Workers Builds" check on the PR
   (open its details); use that one if the branch name has capitals or symbols.
-- Both ask for an email code first (Cloudflare Access): only the two of us can open them, and the code lasts 24 hours.
+- The live site is open to everyone. Previews ask for an email code first (Cloudflare Access): only the two of us can open
+  them, and the code lasts 24 hours.
   Test on a phone too.
 - **Every PR starts with its test link**, as the first line of the description:
   `**Test link:** https://<branch>-thailand-2600.rathtakrit.workers.dev`. Before calling a PR ready, check that
   the "Workers Builds" check passed and the page works at that link.
-- Previews and the live site share one database and one upload store, so everything in them is test data.
+- Previews and the live site share one database and one upload store, so **anything posted on a preview shows on the public
+  site**. Delete test posts right after testing.
 - A PR that adds a migration in `drizzle/` breaks that shared database for every preview and the live site until
   `npm run db:migrate` runs against it. Say so at the top of the PR, and run it only with our OK.
 
