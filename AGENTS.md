@@ -54,10 +54,10 @@ decide; the AI plans, explains, builds and checks. This file is the one rules fi
 - **Every PR starts with its test link**, as the first line of the description:
   `**Test link:** https://<branch>-thailand-2600.rathtakrit.workers.dev`. Before calling a PR ready, check that
   the "Workers Builds" check passed and the page works at that link.
-- Previews and the live site share one database and one upload store, so **anything posted on a preview shows on the public
-  site**. Delete test posts right after testing.
-- A PR that adds a migration in `drizzle/` breaks that shared database for every preview and the live site until
-  `npm run db:migrate` runs against it. Say so at the top of the PR, and run it only with our OK.
+- Previews have their own database and upload store (`env.preview` in `wrangler.jsonc`), so test posts there never reach the
+  live site. All previews share that one copy.
+- A PR that adds a migration in `drizzle/` needs `npm run db:migrate` run twice: on the preview database so its preview works,
+  then on the live one just before merging (`docs/cloudflare.md`). Say so at the top of the PR, and run it only with our OK.
 
 ## Never
 - Commit secrets: keys, tokens, passwords or `.env` files. This repo is public: every file and commit can be read
