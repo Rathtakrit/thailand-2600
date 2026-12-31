@@ -42,5 +42,12 @@ export const label = (list: [string, string, string][], key: string, lang: Lang)
   return row ? (lang === "th" ? row[2] : row[1]) : key;
 };
 
+/** The language a post is mostly written in. A baht sign or one Thai place name does not make an English post Thai. */
+export const textLang = (text: string): Lang => {
+  const thai = text.match(/[\u0E01-\u0E3A\u0E40-\u0E4E]/g)?.length ?? 0;
+  const latin = text.match(/[a-z]/gi)?.length ?? 0;
+  return thai > 0 && thai * 2 >= latin ? "th" : "en";
+};
+
 /** Whether a post is written in the other language, so the reader can ask for a translation. */
-export const isForeign = (text: string, lang: Lang) => (/[฀-๿]/.test(text) ? "th" : "en") !== lang;
+export const isForeign = (text: string, lang: Lang) => textLang(text) !== lang;

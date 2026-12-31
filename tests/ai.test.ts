@@ -138,6 +138,11 @@ test("translateFields keeps input keys and uses originals for empty or missing v
   assert.deepEqual(result, { title: "Translated title", body: fields.body, vision: fields.vision });
 });
 
+test("a translation cannot be far longer than the original", async () => {
+  const result = await translateFields({ title: "Short" }, "th", reply(JSON.stringify({ title: "x".repeat(10_000) })));
+  assert.equal(result?.title.length, 220);
+});
+
 test("translateFields returns null for content_filter", async () => {
   assert.equal(await translateFields({ title: "Original" }, "th", reply("", "content_filter")), null);
 });

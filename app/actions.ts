@@ -195,19 +195,24 @@ export async function saveReview(form: FormData) {
 /** Translates one problem, solution (with its verdict) or comment into the reader's language and saves it for everyone. */
 export async function translate(form: FormData) {
   const userId = await requireUser(() => actionPath(form));
-  const kind = String(form.get("kind")), id = text(form, "id", 40), problemId = text(form, "problemId", 40);
+  const kind = String(form.get("kind")), id = text(form, "id", 40);
   const lang = toLang((await cookies()).get("lang")?.value);
   const db = await getDb();
   const [done] = await db.select({ kind: translations.kind }).from(translations).where(and(eq(translations.kind, kind), eq(translations.refId, id), eq(translations.lang, lang)));
   if (done || !aiEnabled()) return refresh();
 
   const fields: Record<string, string> = {};
+  let problemId = "";
   if (kind === "problem") {
     const [p] = await db.select().from(problems).where(eq(problems.id, id));
-    if (p) Object.assign(fields, { title: p.title, body: p.body });
+    if (p) {
+      problemId = p.id;
+      Object.assign(fields, { title: p.title, body: p.body });
+    }
   } else if (kind === "solution") {
     const [s] = await db.select().from(solutions).where(eq(solutions.id, id));
     if (s) {
+      problemId = s.problemId;
       Object.assign(fields, { title: s.title, body: s.body });
       if (s.ai) {
         for (const k of ["objection", "improve", "vision"] as const) if (s.ai[k]) fields[k] = s.ai[k];
@@ -215,8 +220,12 @@ export async function translate(form: FormData) {
       }
     }
   } else if (kind === "comment") {
-    const [c] = await db.select().from(comments).where(eq(comments.id, id));
-    if (c) fields.body = c.body;
+    const [c] = await db.select({ body: comments.body, problemId: solutions.problemId }).from(comments)
+      .innerJoin(solutions, eq(solutions.id, comments.solutionId)).where(eq(comments.id, id));
+    if (c) {
+      problemId = c.problemId;
+      fields.body = c.body;
+    }
   }
   if (Object.keys(fields).length === 0) return;
   // A "translation" into the post's own language would replace the original with no way back to it.
@@ -226,7 +235,7 @@ export async function translate(form: FormData) {
     const data = await translateFields(fields, lang);
     if (data) {
       await db.insert(translations).values({ kind, refId: id, lang, data }).onConflictDoNothing();
-      if (problemId) updateTag(`problem:${problemId}`);
+      updateTag(`problem:${problemId}`);
     }
   } catch (err) {
     console.error("Translation failed for", kind, id, err);

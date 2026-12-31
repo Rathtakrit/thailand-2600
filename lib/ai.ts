@@ -1,4 +1,5 @@
 import { CRITERIA, type Lang } from "./content.ts";
+import { textLang } from "./domain.ts";
 import { clampScore, CRIT_KEYS, type Verdict } from "./scoring.ts";
 
 /** The judge and translator run only when an AI key is configured. */
@@ -59,9 +60,6 @@ const JUDGE_STYLE: Record<Lang, string> = {
 ดี: "ยังไม่บอกว่าใครจ่ายค่าซ่อมเมื่อรถเสีย"`,
 };
 
-/** A pitch with any Thai in it is answered in Thai, whatever language the problem is in. */
-const pitchLang = (text: string): Lang => (/[\u0E00-\u0E7F]/.test(text) ? "th" : "en");
-
 /**
  * True when Thai text has a foreign word dropped into it, which the model sometimes does mid-sentence ("步驟", "près").
  * Names in capitals (AI, PM2.5, LINE) and words the author used are fine.
@@ -86,17 +84,20 @@ type PitchInput = { problemTitle: string; problemBody: string; topic: string; re
 
 export async function judgePitch(input: PitchInput, fetchFn: typeof fetch = fetch): Promise<JudgeResult> {
   const first = await judgeOnce(input, fetchFn);
-  if (first.status !== "done" || pitchLang(`${input.pitchTitle} ${input.pitchBody}`) !== "th") return first;
+  if (first.status !== "done" || textLang(`${input.pitchTitle} ${input.pitchBody}`) !== "th") return first;
   const { notes, objection, improve, vision } = first.verdict;
   if (!hasStrayWords([...Object.values(notes), objection, improve, vision].join(" "), Object.values(input).join(" "))) return first;
   // One more try for clean Thai. If that fails, a verdict with an odd word still beats none.
   return judgeOnce(input, fetchFn).then((second) => (second.status === "done" ? second : first), () => first);
 }
 
+/** Stops a post from closing its own <problem> or <pitch> tag and passing the rest off as ours. */
+const noTags = (text: string) => text.replace(/<(?=\s*\/?\s*(?:problem|pitch)\b)/gi, "‹");
+
 async function judgeOnce(input: PitchInput, fetchFn: typeof fetch): Promise<JudgeResult> {
   const res = await chat(
-    `${JUDGE_SYSTEM}\n\n${JUDGE_STYLE[pitchLang(`${input.pitchTitle} ${input.pitchBody}`)]}\n\nReturn one JSON object with exactly this shape and keys (scores are integers, notes and other text are strings): ${JSON.stringify(VERDICT_SHAPE)}`,
-    `<problem topic="${input.topic}" region="${input.region}">\n${input.problemTitle}\n\n${input.problemBody}\n</problem>\n\n<pitch>\n${input.pitchTitle}\n\n${input.pitchBody}\n</pitch>`,
+    `${JUDGE_SYSTEM}\n\n${JUDGE_STYLE[textLang(`${input.pitchTitle} ${input.pitchBody}`)]}\n\nReturn one JSON object with exactly this shape and keys (scores are integers, notes and other text are strings): ${JSON.stringify(VERDICT_SHAPE)}`,
+    `<problem topic="${input.topic}" region="${input.region}">\n${noTags(`${input.problemTitle}\n\n${input.problemBody}`)}\n</problem>\n\n<pitch>\n${noTags(`${input.pitchTitle}\n\n${input.pitchBody}`)}\n</pitch>`,
     16000,
     "low",
     fetchFn,
@@ -130,5 +131,6 @@ export async function translateFields(fields: Record<string, string>, lang: Lang
   if (choice.finish_reason === "content_filter") return null;
   if (choice.finish_reason === "length") throw new Error("Translation was cut off before it finished");
   const raw = parseJson(choice.message.content) as Record<string, unknown>;
-  return Object.fromEntries(keys.map((k) => [k, typeof raw[k] === "string" && (raw[k] as string).trim() ? (raw[k] as string) : fields[k]]));
+  // A real translation is never many times longer than the original.
+  return Object.fromEntries(keys.map((k) => [k, typeof raw[k] === "string" && (raw[k] as string).trim() ? (raw[k] as string).slice(0, fields[k].length * 4 + 200) : fields[k]]));
 }

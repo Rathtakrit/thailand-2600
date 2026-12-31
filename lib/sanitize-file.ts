@@ -8,6 +8,10 @@ export const MAX_MODEL_PIXELS = 80_000_000;
 // All accessors (vertex and index lists) of one model once loaded. A 10 MB file holds at most 10 MB of plain
 // data; the rest is headroom for shared, sparse and compressed data.
 export const MAX_ACCESSOR_BYTES = 64 * 1024 * 1024;
+// All frames of one animated picture together.
+export const MAX_ANIMATION_PIXELS = 500_000_000;
+export const MAX_MODEL_IMAGES = 256;
+const MAX_GLTF_DEPTH = 64;
 
 const COMPONENT_BYTES = new Map<unknown, number>([[5120, 1], [5121, 1], [5122, 2], [5123, 2], [5125, 4], [5126, 4]]);
 const TYPE_SIZES = new Map<unknown, number>([["SCALAR", 1], ["VEC2", 2], ["VEC3", 3], ["VEC4", 4], ["MAT2", 4], ["MAT3", 9], ["MAT4", 16]]);
@@ -182,6 +186,8 @@ function sanitizePng(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
       const width = view.getUint32(pos + 8, false);
       const height = view.getUint32(pos + 12, false);
       if (!validDims(width, height, image)) return null;
+      // 16 bits per colour takes twice the memory to open.
+      if (bytes[pos + 16] === 16 && width * height > MAX_IMAGE_PIXELS / 2) return null;
       first = false;
     }
 
@@ -200,8 +206,24 @@ function sanitizePng(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
   return null;
 }
 
-/** Keeps only the picture itself in one animation frame (ANMF), which can carry its own EXIF and XMP chunks. */
-function sanitizeWebpFrame(frame: Uint8Array): Uint8Array | null {
+type Dims = { w: number; h: number };
+
+function vp8lDims(b: Uint8Array): Dims | null {
+  if (b.byteLength < 5 || b[0] !== 0x2f) return null;
+  const bits = (b[1] | (b[2] << 8) | (b[3] << 16) | (b[4] << 24)) >>> 0;
+  return { w: 1 + (bits & 0x3fff), h: 1 + ((bits >>> 14) & 0x3fff) };
+}
+
+function vp8Dims(b: Uint8Array): Dims | null {
+  if (b.byteLength < 10 || (b[0] & 1) !== 0 || b[3] !== 0x9d || b[4] !== 0x01 || b[5] !== 0x2a) return null;
+  return { w: (b[6] | (b[7] << 8)) & 0x3fff, h: (b[8] | (b[9] << 8)) & 0x3fff };
+}
+
+/**
+ * Keeps only the picture itself in one animation frame (ANMF), which can carry its own EXIF and XMP chunks.
+ * That picture must be the size the frame says it is.
+ */
+function sanitizeWebpFrame(frame: Uint8Array, w: number, h: number): Uint8Array | null {
   const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
   const parts = [frame.subarray(0, 16)];
   let pos = 16;
@@ -214,7 +236,12 @@ function sanitizeWebpFrame(frame: Uint8Array): Uint8Array | null {
     if (end > frame.byteLength) return null;
     if (KEEP_WEBP_FRAME.has(type)) {
       parts.push(frame.subarray(pos, end), new Uint8Array(size & 1));
-      if (type !== "ALPH") hasImage = true;
+      if (type !== "ALPH") {
+        const data = frame.subarray(pos + 8, end);
+        const dims = type === "VP8L" ? vp8lDims(data) : vp8Dims(data);
+        if (dims?.w !== w || dims.h !== h) return null;
+        hasImage = true;
+      }
     }
     pos = end + (size & 1);
   }
@@ -232,6 +259,7 @@ function sanitizeWebp(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
   let pos = 12;
   let hasImage = false;
   let dimsOk = false;
+  let animationPixels = 0;
 
   while (pos < limit) {
     if (pos + 8 > limit) return null;
@@ -258,21 +286,13 @@ function sanitizeWebp(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
         if (!validDims(w, h, image)) return null;
         dimsOk = true;
       } else if (type === "VP8L") {
-        if (size < 5 || payload[0] !== 0x2f) return null;
-        const bits = view.getUint32(dataStart + 1, true);
-        const w = 1 + (bits & 0x3fff);
-        const h = 1 + ((bits >>> 14) & 0x3fff);
-        if (!validDims(w, h, image)) return null;
+        const dims = vp8lDims(payload);
+        if (!dims || !validDims(dims.w, dims.h, image)) return null;
         hasImage = true;
         dimsOk = true;
       } else if (type === "VP8 ") {
-        if (size < 10) return null;
-        if ((payload[0] & 1) !== 0 || payload[3] !== 0x9d || payload[4] !== 0x01 || payload[5] !== 0x2a) {
-          return null;
-        }
-        const w = (payload[6] | (payload[7] << 8)) & 0x3fff;
-        const h = (payload[8] | (payload[9] << 8)) & 0x3fff;
-        if (!validDims(w, h, image)) return null;
+        const dims = vp8Dims(payload);
+        if (!dims || !validDims(dims.w, dims.h, image)) return null;
         hasImage = true;
         dimsOk = true;
       } else if (type === "ANMF") {
@@ -280,7 +300,9 @@ function sanitizeWebp(bytes: Uint8Array, image: ImageSize): Uint8Array | null {
         const w = 1 + (payload[6] | (payload[7] << 8) | (payload[8] << 16));
         const h = 1 + (payload[9] | (payload[10] << 8) | (payload[11] << 16));
         if (!validDims(w, h, image)) return null;
-        const frame = sanitizeWebpFrame(payload);
+        animationPixels += w * h;
+        if (animationPixels > MAX_ANIMATION_PIXELS) return null;
+        const frame = sanitizeWebpFrame(payload, w, h);
         if (!frame) return null;
         // The rebuilt frame always has an even length, so it needs no padding.
         chunk = concatBytes([bytes.subarray(pos, pos + 8), frame]);
@@ -358,7 +380,7 @@ function collectBufferViews(value: unknown, used: Set<unknown>): void {
 function blankUnusedBinary(doc: Record<string, unknown>, bin: Uint8Array): Uint8Array {
   const used = new Set<unknown>();
   collectBufferViews(doc, used);
-  const kept = new Uint8Array(bin.byteLength);
+  const usedRanges: [number, number][] = [];
   const views: unknown[] = Array.isArray(doc.bufferViews) ? doc.bufferViews : [];
   views.forEach((view, i) => {
     if (!used.has(i) || !isPlainObject(view)) return;
@@ -369,11 +391,26 @@ function blankUnusedBinary(doc: Record<string, unknown>, bin: Uint8Array): Uint8
       const start = range.byteOffset ?? 0;
       const length = range.byteLength;
       if (typeof start !== "number" || typeof length !== "number") continue;
-      if (start < 0 || length < 0 || start >= bin.byteLength) continue;
-      kept.set(bin.subarray(start, start + length), start);
+      if (start < 0 || length <= 0 || start >= bin.byteLength) continue;
+      usedRanges.push([start, start + length]);
     }
   });
+  // Copy each byte once, however many views share it.
+  const kept = new Uint8Array(bin.byteLength);
+  let done = 0;
+  for (const [start, end] of usedRanges.sort((a, b) => a[0] - b[0])) {
+    const from = Math.max(start, done);
+    if (end <= from) continue;
+    kept.set(bin.subarray(from, end), from);
+    done = end;
+  }
   return kept;
+}
+
+/** The functions below call themselves once per level, so a file nested thousands deep would crash them. */
+function isTooDeep(value: unknown, levelsLeft = MAX_GLTF_DEPTH): boolean {
+  if (value === null || typeof value !== "object") return false;
+  return levelsLeft === 0 || Object.values(value).some((v) => isTooDeep(v, levelsLeft - 1));
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -398,7 +435,7 @@ function sanitizeGlb(bytes: Uint8Array): Uint8Array | null {
   } catch {
     return null;
   }
-  if (!isPlainObject(doc) || !isPlainObject(doc.asset) || typeof doc.asset.version !== "string") return null;
+  if (isTooDeep(doc) || !isPlainObject(doc) || !isPlainObject(doc.asset) || typeof doc.asset.version !== "string") return null;
 
   let bin: Uint8Array | null = null;
   const binHeaderPos = 20 + jsonLen;
@@ -455,7 +492,8 @@ function sanitizeGlb(bytes: Uint8Array): Uint8Array | null {
   }
 
   if (doc.images !== undefined) {
-    if (!Array.isArray(doc.images)) return null;
+    if (!Array.isArray(doc.images) || doc.images.length > MAX_MODEL_IMAGES) return null;
+    const imageRanges: [number, number][] = [];
     const sanitizedViews = new Map<number, { contentType: string; pixels: number }>();
     let modelPixels = 0;
     for (const img of doc.images) {
@@ -505,7 +543,11 @@ function sanitizeGlb(bytes: Uint8Array): Uint8Array | null {
         ) {
           return null;
         }
-        const clean = sanitizeUpload(bin.subarray(byteOffset, byteOffset + byteLength), size);
+        // Cleaning rewrites the bytes in place, so two pictures may not share any.
+        const end = byteOffset + byteLength;
+        if (imageRanges.some(([a, b]) => byteOffset < b && a < end)) return null;
+        imageRanges.push([byteOffset, end]);
+        const clean = sanitizeUpload(bin.subarray(byteOffset, end), size);
         if (!clean || clean.kind !== "image" || clean.bytes.byteLength > byteLength) return null;
         bin.set(clean.bytes, byteOffset);
         bin.fill(0, byteOffset + clean.bytes.byteLength, byteOffset + byteLength);

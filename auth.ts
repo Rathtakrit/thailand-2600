@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import Line from "next-auth/providers/line";
 import { getDb, schema } from "@/lib/db";
+import { cleanText } from "@/lib/form-text";
 
 export const hasLine = !!(process.env.AUTH_LINE_ID && process.env.AUTH_LINE_SECRET);
 export const hasGoogle = !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
@@ -37,7 +38,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account && user) {
         const db = await getDb();
         const providerAccountId = account.providerAccountId ?? String(user.id);
-        const name = (user.name ?? "").trim().slice(0, 60) || "Member";
+        const name = cleanText(user.name ?? "").slice(0, 60) || "Member";
         const [saved] = await db
           .insert(schema.users)
           .values({ id: crypto.randomUUID(), provider: account.provider, providerAccountId, name, image: user.image ?? null })

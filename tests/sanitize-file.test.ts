@@ -239,6 +239,8 @@ test("sanitizeUpload strips metadata hidden inside animated WebP frames", () => 
 
   assert.equal(sanitizeUpload(animated([webpChunk("EXIF", ascii("FRAME_GPS"))])), null, "frame without a picture");
   assert.equal(sanitizeUpload(animated([vp8l, concat(ascii("EXIF"), u32le(9999))])), null, "chunk longer than its frame");
+  const huge = webpChunk("VP8L", new Uint8Array([0x2f, 0xff, 0xff, 0xff, 0x0f, 0x00, 0x07]));
+  assert.equal(sanitizeUpload(animated([huge])), null, "picture bigger than its frame");
 });
 
 test("sanitizeUpload accepts real sample GLB models and strips asset.generator", () => {
@@ -392,4 +394,35 @@ test("sanitizeUpload caps the total texture pixels of a GLB, counting reused ima
   assert.ok(model([{ bufferView: 0 }, { uri }]));
   assert.equal(model([{ uri }, { uri }, { uri }]), null);
   assert.equal(model([{ bufferView: 0 }, { bufferView: 0 }, { bufferView: 0 }]), null);
+});
+
+test("sanitizeUpload refuses GLB files built to use up the server", () => {
+  const nested = JSON.parse("[".repeat(500) + "]".repeat(500));
+  assert.equal(sanitizeUpload(makeGlb({ asset: { version: "2.0" }, scenes: nested })), null, "nested too deep");
+
+  const png = makePng();
+  const shared = (count: number, step: number) => makeGlb({
+    asset: { version: "2.0" },
+    buffers: [{ byteLength: png.byteLength * 2 }],
+    bufferViews: Array.from({ length: count }, (_, i) => ({ buffer: 0, byteOffset: i * step, byteLength: png.byteLength })),
+    images: Array.from({ length: count }, (_, i) => ({ bufferView: i })),
+  }, concat(png, png));
+  assert.ok(sanitizeUpload(shared(2, png.byteLength)), "two separate pictures");
+  assert.equal(sanitizeUpload(shared(2, 0)), null, "two entries over the same bytes");
+  assert.equal(sanitizeUpload(shared(1000, 0)), null, "too many pictures");
+});
+
+test("sanitizeUpload stays fast when many GLB views cover the same bytes", () => {
+  const bin = new Uint8Array(2_000_000).fill(7);
+  const views = 20_000;
+  const started = performance.now();
+  const res = sanitizeUpload(makeGlb({
+    asset: { version: "2.0" },
+    buffers: [{ byteLength: bin.byteLength }],
+    bufferViews: Array.from({ length: views }, () => ({ buffer: 0, byteLength: bin.byteLength })),
+    accessors: Array.from({ length: views }, (_, bufferView) => ({ bufferView, componentType: 5121, type: "SCALAR", count: 1 })),
+  }, bin));
+  assert.ok(res);
+  assert.deepEqual(readGlb(res.bytes).bin, bin);
+  assert.ok(performance.now() - started < 2000);
 });

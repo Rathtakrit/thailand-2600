@@ -221,10 +221,19 @@ export const listProblemDates = unstable_cache(
   { tags: ["problems"], revalidate: CACHE_REVALIDATE },
 );
 
+/** Thrown inside a cached read when the problem does not exist, because an error is never saved in the cache. */
+class MissingProblem extends Error {}
+
+const orIfMissing = <T,>(read: Promise<T>, fallback: T) =>
+  read.catch((err) => {
+    if (err instanceof MissingProblem) return fallback;
+    throw err;
+  });
+
 /** Shared by a problem's page and its search and link-preview text, so one request reads it once. */
 export const getPublicProblemHeader = cache(async (id: string, lang: Lang) => {
   if (!SAFE_ID.test(id)) return null;
-  const res = await unstable_cache(
+  const res = await orIfMissing(unstable_cache(
     async () => {
       const db = await getDb();
       const [row] = await db
@@ -237,13 +246,13 @@ export const getPublicProblemHeader = cache(async (id: string, lang: Lang) => {
         .leftJoin(users, eq(users.id, problems.authorId))
         .leftJoin(translations, and(eq(translations.kind, "problem"), eq(translations.refId, problems.id), eq(translations.lang, lang)))
         .where(eq(problems.id, id));
-      if (!row) return null;
+      if (!row) throw new MissingProblem();
       const { translation, ...problem } = row;
       return { problem, translation: translation ?? undefined };
     },
     ["problem-header", id, lang],
     { tags: [`problem:${id}`], revalidate: CACHE_REVALIDATE },
-  )();
+  )(), null);
   if (!res) return null;
   return { ...res, problem: { ...res.problem, createdAt: new Date(res.problem.createdAt) } };
 });
@@ -311,19 +320,18 @@ type CachedCommentRow = {
 };
 
 function getPublicProblemSolutions(id: string, lang: Lang) {
-  if (!SAFE_ID.test(id)) {
-    return Promise.resolve({
-      sols: [] as Omit<CachedSolutionRow, "translation" | "reviewSums">[],
-      comments: [] as Omit<CachedCommentRow, "translation">[],
-      reviewSums: {} as Record<string, ReviewSums>,
-      tr: {} as Record<string, Record<string, string>>,
-    });
-  }
-  return unstable_cache(
+  const none = {
+    sols: [] as Omit<CachedSolutionRow, "translation" | "reviewSums">[],
+    comments: [] as Omit<CachedCommentRow, "translation">[],
+    reviewSums: {} as Record<string, ReviewSums>,
+    tr: {} as Record<string, Record<string, string>>,
+  };
+  if (!SAFE_ID.test(id)) return Promise.resolve(none);
+  return orIfMissing(unstable_cache(
     async () => {
       const db = await getDb();
       const revCol = sql`r.scores`;
-      const res = await db.execute<{ sols: CachedSolutionRow[]; comments: CachedCommentRow[] }>(sql`
+      const res = await db.execute<{ found: boolean; sols: CachedSolutionRow[]; comments: CachedCommentRow[] }>(sql`
         with sol_base as (
           select
             s.id, s.title, s.body, s.author_id as "authorId", s.created_at as "createdAt",
@@ -377,11 +385,13 @@ function getPublicProblemSolutions(id: string, lang: Lang) {
           where c.solution_id in (select id from sol_base)
         )
         select
+          exists(select 1 from ${problems} where ${problems.id} = ${id}) as found,
           coalesce((select jsonb_agg(to_jsonb(sr) order by sr.likes desc, sr."createdAt" asc) from sol_rows sr), '[]'::jsonb) as sols,
           coalesce((select jsonb_agg(to_jsonb(cr) order by cr."createdAt" asc) from cmt_rows cr), '[]'::jsonb) as comments
       `);
 
       const row = res.rows[0];
+      if (!row?.found) throw new MissingProblem();
       const solRows = row?.sols ?? [];
       const cmtRows = row?.comments ?? [];
       const reviewSums: Record<string, ReviewSums> = {};
@@ -399,7 +409,7 @@ function getPublicProblemSolutions(id: string, lang: Lang) {
     },
     ["problem-solutions", id, lang],
     { tags: [`problem:${id}`], revalidate: CACHE_REVALIDATE },
-  )();
+  )(), none);
 }
 
 export async function getProblemSolutions(id: string, userId: string | null, lang: Lang) {
