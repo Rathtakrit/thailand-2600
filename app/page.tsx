@@ -81,18 +81,6 @@ export default async function Home() {
       )}
 
       <section className="wrap how" id="how" aria-labelledby="how-heading">
-        <ol className="steps" role="list">
-          {[
-            [t.s1t, "city", "M12 3 L22 20 H2 Z M12 10 V14 M12 17 V17.5"],
-            [t.s2t, "env", "M9 18 H15 M10 21 H14 M12 3 A6 6 0 0 0 8 13.5 C9 14.5 9 15 9 16 H15 C15 15 15 14.5 16 13.5 A6 6 0 0 0 12 3 Z"],
-            [t.s3t, "econ", "M12 3 V21 M5 7 H19 M5 7 L2 14 A3 3 0 0 0 8 14 Z M19 7 L16 14 A3 3 0 0 0 22 14 Z"],
-          ].map(([title, color, path], i) => (
-            <li key={title} className={`topic-${color}`}>
-              <span className="step-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg></span>
-              <div><span className="step-label">{t.howStep.replace("{n}", String(i + 1))}</span><b>{title}</b></div>
-            </li>
-          ))}
-        </ol>
         <div className="how-heading">
           <h2 id="how-heading">{t.howTitle}</h2>
           <p>{t.critTitle}</p>
@@ -105,6 +93,18 @@ export default async function Home() {
             </li>
           ))}
         </ul>
+        <ol className="steps" role="list">
+          {[
+            [t.s1t, "city", "M12 3 L22 20 H2 Z M12 10 V14 M12 17 V17.5"],
+            [t.s2t, "env", "M9 18 H15 M10 21 H14 M12 3 A6 6 0 0 0 8 13.5 C9 14.5 9 15 9 16 H15 C15 15 15 14.5 16 13.5 A6 6 0 0 0 12 3 Z"],
+            [t.s3t, "econ", "M12 3 V21 M5 7 H19 M5 7 L2 14 A3 3 0 0 0 8 14 Z M19 7 L16 14 A3 3 0 0 0 22 14 Z"],
+          ].map(([title, color, path], i) => (
+            <li key={title} className={`topic-${color}`}>
+              <span className="step-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg></span>
+              <div><span className="step-label">{t.howStep.replace("{n}", String(i + 1))}</span><b>{title}</b></div>
+            </li>
+          ))}
+        </ol>
       </section>
     </>
   );
