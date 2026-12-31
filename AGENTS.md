@@ -45,15 +45,15 @@ decide; the AI plans, explains, builds and checks. This file is the one rules fi
 - **Local:** when there's something to see, start the dev server and give the full address (e.g.
   `http://localhost:3000`) on its own line, plus how to stop it.
 - **Online:** every push to a branch other than `main` builds a preview at
-  `https://<branch>-thailand-2600.rathtakrit.workers.dev` in about 3 minutes. Merging into `main` updates the live
-  site, `https://thailand2600.com`. The exact preview link is in the "Workers Builds" check on the PR
+  `https://<branch>-thailand-2600-preview.rathtakrit.workers.dev` in about 3 minutes. Merging into `main` updates the live
+  site, `https://thailand2600.com`. The exact preview link is in the "Workers Builds: thailand-2600-preview" check on the PR
   (open its details); use that one if the branch name has capitals or symbols.
 - The live site is open to everyone. Previews ask for an email code first (Cloudflare Access): only the two of us can open
   them, and the code lasts 24 hours.
   Test on a phone too.
 - **Every PR starts with its test link**, as the first line of the description:
-  `**Test link:** https://<branch>-thailand-2600.rathtakrit.workers.dev`. Before calling a PR ready, check that
-  the "Workers Builds" check passed and the page works at that link.
+  `**Test link:** https://<branch>-thailand-2600-preview.rathtakrit.workers.dev`. Before calling a PR ready, check that
+  the "Workers Builds: thailand-2600-preview" check passed and the page works at that link.
 - Previews have their own database and upload store (`env.preview` in `wrangler.jsonc`), so test posts there never reach the
   live site. All previews share that one copy.
 - A PR that adds a migration in `drizzle/` needs `npm run db:migrate` run twice: on the preview database so its preview works,
